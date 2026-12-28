@@ -64,7 +64,8 @@ With the app running, `npm test`. The tests create temporary restaurants and cus
 
 ## Before real customers
 
-- Set the email (Resend) and SMS (Twilio) variables from `.env.example` and remove `OTP_TEST_MODE`. OTPs are then sent and never appear in a response. Without either, no OTP is issued.
+- Set the email (Gmail or Resend) and SMS (Twilio) variables from `.env.example` and remove `OTP_TEST_MODE`. OTPs are then sent and never appear in a response. Without either, no OTP is issued.
+- Once real email is on, run the tests only against a local or preview copy: they use made-up addresses and read OTPs from the response.
 - Set `GOOGLE_MAPS_API_KEY` for full address search, and replace the sample coordinates and delivery areas.
 - Replace `settlePayment` (`lib/orders.ts`) with a payment gateway's verified webhook.
 - Replace the "Simulate next step" control with updates from the restaurant and rider.
