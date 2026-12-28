@@ -1,0 +1,87 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #fcf8f3;
+  --color-card: #ffffff;
+  --color-sand: #f3e9de;
+  --color-line: #e4d8cc;
+  --color-field: #94857a;
+  --color-ink: #241a20;
+  --color-muted: #6b5c62;
+  --color-plum: #8a1549;
+  --color-plum-dark: #6c0f38;
+  --color-plum-soft: #f9ebf1;
+  --color-star: #d9680f;
+  --color-star-empty: #e2d6ca;
+  --color-error: #b3261e;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-balance;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-plum);
+    outline-offset: 3px;
+  }
+  [tabindex='-1']:focus-visible {
+    outline: none;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-13 items-center justify-center rounded-xl px-6 text-lg font-semibold transition-colors duration-150;
+  }
+  .btn-primary {
+    @apply bg-plum text-white hover:bg-plum-dark;
+  }
+  .btn-primary[aria-disabled='true'] {
+    @apply cursor-not-allowed bg-line text-muted;
+  }
+  .btn-quiet {
+    @apply text-plum hover:bg-plum-soft;
+  }
+  .field {
+    @apply w-full rounded-xl border border-field bg-card px-4 py-3 text-lg placeholder:text-muted;
+  }
+  .field[aria-invalid='true'] {
+    @apply border-error;
+  }
+  .choice {
+    @apply flex min-h-16 cursor-pointer items-center justify-center rounded-xl border border-field bg-card text-lg font-semibold transition-colors duration-150 hover:border-plum;
+  }
+  .choice:has(:checked) {
+    @apply border-plum bg-plum text-white;
+  }
+  .choice:has(:focus-visible),
+  .star:has(:focus-visible) {
+    outline: 3px solid var(--color-plum);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(36 26 32 / 0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
