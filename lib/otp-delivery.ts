@@ -13,14 +13,16 @@ const post = async (url: string, authorization: string, type: string, body: stri
 };
 
 const canResend = () => Boolean(env.RESEND_API_KEY && env.OTP_EMAIL_FROM);
-const canGmail = () => Boolean(env.GMAIL_USER && env.GMAIL_APP_PASSWORD);
+// Google shows app passwords in groups of four, with spaces that aren't part of them.
+const gmailPassword = () => (env.GMAIL_APP_PASSWORD ?? '').replace(/\s/g, '');
+// Anything but 16 letters isn't an app password. Gmail would refuse it and block every sign-up, so it counts as not set up.
+const canGmail = () => Boolean(env.GMAIL_USER) && /^[a-z]{16}$/i.test(gmailPassword());
 const canEmail = () => canResend() || canGmail();
 const canText = () => Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM);
 
 async function viaGmail(to: string, subject: string, text: string) {
   const user = env.GMAIL_USER!.trim();
-  // Google shows app passwords in groups of four, with spaces that aren't part of them.
-  const pass = env.GMAIL_APP_PASSWORD!.replace(/\s/g, '');
+  const pass = gmailPassword();
   const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass }, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 10_000 });
   try {
     await transport.sendMail({ from: { name: 'BiteBee', address: user }, to: { name: '', address: to }, subject, text });

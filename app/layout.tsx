@@ -46,7 +46,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                     <strong className="text-ink">BiteBee is a demo.</strong> Except for TasteBite, the restaurants are fictional. Payments and deliveries are simulated: no money moves and no food arrives. The cities, delivery areas and coordinates are samples, so distances
                     and delivery times are estimates. Food photos are stock images from Unsplash, and some dishes have drawings.
                   </p>
-                  <p className="mt-3 flex flex-wrap gap-x-5">
+                  <p className="mt-3">
+                  Questions? Mail us at <a href="mailto:bitebee@gmail.com" className="link inline-block min-h-11 content-center">bitebee@gmail.com</a>
+                </p>
+                <p className="flex flex-wrap gap-x-5">
                     <Link href="/explore" className="link min-h-11 content-center">Explore restaurants</Link>
                     <Link href="/offers" className="link min-h-11 content-center">Offers</Link>
                     <Link href="/restaurant/1" className="link min-h-11 content-center">TasteBite reviews</Link>

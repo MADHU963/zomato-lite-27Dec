@@ -41,6 +41,9 @@ test('each contact uses its own channel', () => {
   assert.equal(channelFor('9876543210'), 'test');
   setup({ GMAIL_USER: 'bee@example.com' });
   assert.equal(channelFor('asha@example.com'), 'none');
+  // An ordinary password in place of an app password.
+  setup({ ...gmail, GMAIL_APP_PASSWORD: 'Secret#12', OTP_TEST_MODE: '1' });
+  assert.equal(channelFor('asha@example.com'), 'test');
   setup({ OTP_TEST_MODE: '1' });
   assert.equal(channelFor('asha@example.com'), 'test');
 });
