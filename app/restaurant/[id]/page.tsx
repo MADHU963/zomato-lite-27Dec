@@ -104,17 +104,14 @@ export default async function RestaurantPage({ params }: Props) {
               <h2 id="reviews" className="mb-5 text-2xl font-bold">
                 Customer reviews
               </h2>
-              {page.reviews.length ? (
+              <p className="mb-7 max-w-prose text-muted">
+                {page.reviews.length === 0 && `Nobody has reviewed ${page.name} yet. `}
+                Reviews marked “Sample review” are examples. They aren’t from customers and don’t count towards the rating.
+              </p>
+              {page.reviews.length > 0 && (
                 <ReviewList restaurantId={page.id} initial={page.reviews} total={page.totalReviews} />
-              ) : (
-                <>
-                  <p className="mb-7 max-w-prose text-lg text-muted">
-                    Nobody has reviewed {page.name} yet. The samples below show what a review looks like. They aren’t from
-                    customers and don’t count towards the rating.
-                  </p>
-                  <SampleReviews dishes={page.dishes} />
-                </>
               )}
+              <SampleReviews dishes={page.dishes} />
             </section>
           </div>
         </div>

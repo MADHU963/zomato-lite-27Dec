@@ -40,7 +40,7 @@ Errors are `{ "error": "Plain-English reason" }` with status 400, 404, 413, 429 
 ## How it works
 
 - **Ratings are computed, never stored.** `lib/restaurants.ts` holds the queries. The overall average uses only the step 1 rating.
-- **Sample reviews** (`components/SampleReviews.tsx`) appear, labelled, only while a restaurant has no reviews. They are never saved or counted.
+- **Sample reviews** (`components/SampleReviews.tsx`) always appear, labelled, below the real reviews. They are never saved or counted.
 - **A review saves completely or not at all.** `lib/reviews.ts` writes the review, dish ratings and photos in one statement. Foreign keys stop a dish from another restaurant being rated.
 - **Photos** are re-encoded on the server, which rejects anything that is not an image and strips location data. Limits: one per dish; JPEG, PNG or WebP; 4 MB after the browser shrinks it. Photos that are never submitted are deleted after 24 hours, the next time someone uploads.
 - **Rate limits** are 20 reviews and 60 uploads per connection every 10 minutes, counted against a one-way hash of the address.

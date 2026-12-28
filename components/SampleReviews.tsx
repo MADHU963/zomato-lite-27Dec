@@ -56,7 +56,7 @@ const SAMPLES: Sample[] = [
 ];
 
 /**
- * Shown only while a restaurant has no reviews. These are written examples, not customers: they are
+ * Always shown, below the real reviews. These are written examples, not customers: they are
  * never saved, returned by the API or counted in a rating.
  */
 export function SampleReviews({ dishes }: { dishes: Dish[] }) {
