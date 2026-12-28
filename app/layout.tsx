@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
-import { Suspense, type ReactNode } from 'react';
+import { Fragment, Suspense, type ReactNode } from 'react';
 import '@fontsource-variable/figtree';
 import '@fontsource-variable/fredoka';
 import { CartProvider } from '@/components/Cart';
@@ -29,7 +29,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </Suspense>
         <CartProvider>
           <Header name={user?.name.split(' ')[0] ?? null} place={place} />
-          <div className="min-h-[70vh]">{children}</div>
+          <div className="min-h-[70vh]">
+            {/* Keep this keyed Fragment. React loses its place while hydrating if a plain element's direct child is still loading, and redraws the page. */}
+            <Fragment key="page">{children}</Fragment>
+          </div>
           <footer className="mt-16 border-t border-line bg-blue-soft pb-40 lg:pb-10">
             <div className="mx-auto grid max-w-7xl gap-6 px-5 pt-10 sm:px-8 md:grid-cols-[auto_1fr] md:gap-14">
               <div>
