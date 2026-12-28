@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
+import bee from '@/public/images/tastebite-bee.png';
 
 interface Props {
   src: string | null;
@@ -20,12 +21,7 @@ export function Photo({ src, alt, sizes, note, compact, priority, className = ''
   if (!src || broken) {
     return (
       <span className="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-sand p-2 text-center text-xs font-medium text-muted">
-        <svg viewBox="0 0 20 20" className="size-8 text-plum/35" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M10 .5A9.5 9.5 0 1 0 19.5 10a3.6 3.6 0 0 1-4.3-3.1 3.6 3.6 0 0 1-3.6-4.3A3.6 3.6 0 0 1 10 .5Z"
-          />
-        </svg>
+        <Image src={bee} alt="" sizes="40px" className="size-10 opacity-60" />
         <span>
           <span className="sr-only">{alt}: </span>No photo yet
         </span>

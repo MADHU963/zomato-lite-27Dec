@@ -1,6 +1,6 @@
 # TasteBite
 
-Restaurant reviews in three short steps. TasteBite is the app; Ludhiana Burrito is the restaurant being reviewed.
+Restaurant reviews in three short steps. TasteBite is both the app and the restaurant being reviewed.
 
 - `/restaurant/1` shows the live rating, distribution, dishes and reviews (`/` redirects here).
 - `/review/1` is the three-step form: name and food rating, optional dish ratings and photos, then two questions.
@@ -48,3 +48,5 @@ Errors are `{ "error": "Plain-English reason" }` with status 400, 404, 413, 429 
 ## Changing the menu or images
 
 Edit the `restaurants` and `dishes` rows in Neon. Set a dish's `active` to `false` to retire it. The current images are stock photos from Unsplash and are labelled as such; when you replace one, clear its `image_note` (or `hero_image_note`) to remove the label. New image files go in `public/images`.
+
+The logo is `public/images/tastebite-logo.png` (transparent). The bee from it is the browser icon (`app/icon.png`, `app/apple-icon.png`) and the missing-photo placeholder.

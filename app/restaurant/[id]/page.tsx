@@ -9,6 +9,7 @@ import { ReviewList } from '@/components/ReviewList';
 import { SampleReviews } from '@/components/SampleReviews';
 import { StarShape } from '@/components/Stars';
 import { getRestaurantPage } from '@/lib/restaurants';
+import { pageTitle } from '@/lib/title';
 import { parseId } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ const load = cache(async (rawId: string) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await load((await params).id);
   if (!page) return { title: 'Not found' };
-  return { title: `${page.name} reviews`, description: `Ratings and reviews from people who ate at ${page.name}, ${page.area}.` };
+  return { title: pageTitle(`${page.name} reviews`), description: `Ratings and reviews from people who ate at ${page.name}, ${page.area}.` };
 }
 
 export default async function RestaurantPage({ params }: Props) {

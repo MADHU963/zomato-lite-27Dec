@@ -2,7 +2,7 @@
 -- every rating the app shows comes from a review somebody submitted.
 
 insert into restaurants (id, name, cuisine, area, hero_image_url, hero_image_note)
-values (1, 'Ludhiana Burrito', 'Indian', 'Ludhiana', '/images/hero-wraps.jpg', 'Stock photo')
+values (1, 'TasteBite', 'Indian', 'Ludhiana', '/images/hero-wraps.jpg', 'Stock photo')
 on conflict (id) do nothing;
 
 insert into dishes (id, restaurant_id, name, image_url, image_note)
