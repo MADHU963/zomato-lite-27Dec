@@ -6,6 +6,7 @@ import { Header } from '@/components/Header';
 import { Photo } from '@/components/Photo';
 import { RatingDistribution, RatingSummary } from '@/components/RatingSummary';
 import { ReviewList } from '@/components/ReviewList';
+import { SampleReviews } from '@/components/SampleReviews';
 import { StarShape } from '@/components/Stars';
 import { getRestaurantPage } from '@/lib/restaurants';
 import { parseId } from '@/lib/validation';
@@ -105,10 +106,13 @@ export default async function RestaurantPage({ params }: Props) {
               {page.reviews.length ? (
                 <ReviewList restaurantId={page.id} initial={page.reviews} total={page.totalReviews} />
               ) : (
-                <p className="max-w-prose border-t border-line py-7 text-lg text-muted">
-                  Nobody has reviewed {page.name} yet. It takes three short steps, and only your name and a star rating
-                  are needed to start.
-                </p>
+                <>
+                  <p className="mb-7 max-w-prose text-lg text-muted">
+                    Nobody has reviewed {page.name} yet. The samples below show what a review looks like. They aren’t from
+                    customers and don’t count towards the rating.
+                  </p>
+                  <SampleReviews dishes={page.dishes} />
+                </>
               )}
             </section>
           </div>

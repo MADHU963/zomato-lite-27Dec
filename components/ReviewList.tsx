@@ -7,15 +7,20 @@ import { Stars, StarShape } from './Stars';
 
 const date = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
-function ReviewCard({ review }: { review: Review }) {
+/** `sample` replaces the date with a label, so an example is never mistaken for a customer's review. */
+export function ReviewCard({ review, sample }: { review: Review; sample?: boolean }) {
   return (
     <li className="border-t border-line py-7">
       <article>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 className="min-w-0 text-lg font-semibold break-words">{review.customerName}</h3>
-          <time dateTime={review.createdAt} className="text-sm text-muted">
-            {date.format(new Date(review.createdAt))}
-          </time>
+          {sample ? (
+            <span className="rounded-md bg-sand px-2 py-0.5 text-sm font-medium text-muted">Sample review</span>
+          ) : (
+            <time dateTime={review.createdAt} className="text-sm text-muted">
+              {date.format(new Date(review.createdAt))}
+            </time>
+          )}
         </div>
         <div className="mt-1.5">
           <Stars value={review.overallRating} />
