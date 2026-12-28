@@ -8,14 +8,14 @@ export function RatingSummary({ page }: { page: RestaurantPage }) {
   if (averageRating === null) {
     return (
       <div>
-        <p className="font-display text-3xl font-bold">No ratings yet</p>
+        <p className="font-display text-3xl font-semibold">No ratings yet</p>
         <p className="mt-2 text-muted">Eaten here? Yours will be the first review.</p>
       </div>
     );
   }
   return (
     <div className="flex items-center gap-5">
-      <p className="font-display text-7xl leading-none font-extrabold tracking-tight">
+      <p className="font-display text-7xl leading-none font-semibold tracking-tight">
         {averageRating.toFixed(1)}
         <span className="text-xl font-semibold tracking-normal text-muted">/5</span>
       </p>

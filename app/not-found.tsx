@@ -7,11 +7,11 @@ export default function NotFound() {
       title="We couldn’t find that page"
       action={
         <Link href="/" className="btn btn-primary">
-          Go to TasteBite
+          Go to BiteBee
         </Link>
       }
     >
-      The restaurant may have moved, or the link may be wrong.
+      It may have moved, or the link may be wrong.
     </Message>
   );
 }

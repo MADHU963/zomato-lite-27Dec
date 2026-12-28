@@ -1,21 +1,58 @@
 import type { Metadata, Viewport } from 'next';
-import type { ReactNode } from 'react';
-import '@fontsource-variable/bricolage-grotesque';
+import Link from 'next/link';
+import { Suspense, type ReactNode } from 'react';
 import '@fontsource-variable/figtree';
+import '@fontsource-variable/fredoka';
+import { CartProvider } from '@/components/Cart';
+import { Header } from '@/components/Header';
+import { BottomNav, CartBar } from '@/components/Nav';
+import { NavProgress } from '@/components/NavProgress';
+import { getUser } from '@/lib/auth';
+import { getPlace } from '@/lib/place';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'TasteBite', template: '%s | TasteBite' },
-  applicationName: 'TasteBite',
-  description: 'Honest food reviews from the people who ate it.',
+  title: { default: 'BiteBee | A little bite of happiness', template: '%s | BiteBee' },
+  applicationName: 'BiteBee',
+  description: 'Discover restaurants, order food and share honest reviews. A demo food-ordering app.',
 };
+export const viewport: Viewport = { themeColor: '#ffffff' };
 
-export const viewport: Viewport = { themeColor: '#fcf8f3' };
-
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // The page itself still loads if the database is unreachable; it shows its own error.
+  const [user, place] = await Promise.all([getUser().catch(() => null), getPlace()]);
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Suspense>
+          <NavProgress />
+        </Suspense>
+        <CartProvider>
+          <Header name={user?.name.split(' ')[0] ?? null} place={place} />
+          <div className="min-h-[70vh]">{children}</div>
+          <footer className="mt-16 border-t border-line bg-blue-soft pb-40 lg:pb-10">
+            <div className="mx-auto grid max-w-7xl gap-6 px-5 pt-10 sm:px-8 md:grid-cols-[auto_1fr] md:gap-14">
+              <div>
+                <img src="/brand/bitebee-logo.svg" alt="BiteBee" width={146} height={48} loading="lazy" />
+                <p className="mt-2 font-display text-lg text-blue">A little bite of happiness.</p>
+              </div>
+              <div className="max-w-prose text-muted">
+                <p>
+                  <strong className="text-ink">BiteBee is a demo.</strong> Except for TasteBite, the restaurants are fictional. Payments and deliveries are simulated: no money moves and no food arrives. Food photos are stock images from
+                  Unsplash.
+                </p>
+                <p className="mt-3 flex flex-wrap gap-x-5">
+                  <Link href="/explore" className="link min-h-11 content-center">Explore restaurants</Link>
+                  <Link href="/offers" className="link min-h-11 content-center">Offers</Link>
+                  <Link href="/restaurant/1" className="link min-h-11 content-center">TasteBite reviews</Link>
+                </p>
+              </div>
+            </div>
+          </footer>
+          <CartBar />
+          <BottomNav />
+        </CartProvider>
+      </body>
     </html>
   );
 }

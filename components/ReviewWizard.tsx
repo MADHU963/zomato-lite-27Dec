@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { Dish, OrderAgain } from '@/lib/types';
+import type { Aspect, Dish, OrderAgain } from '@/lib/types';
 import { uploadPhoto, UploadError } from '@/lib/upload';
 import { cleanName, COMMENT_MAX, nameError, NAME_MAX } from '@/lib/validation';
 import { DishCard, type PhotoState } from './DishCard';
@@ -16,6 +16,7 @@ interface Answers {
   overall: number | null;
   comment: string;
   dishRatings: Record<number, number>;
+  aspects: Record<number, Partial<Record<Aspect, number>>>;
   recommend: boolean | null;
   orderAgain: OrderAgain | null;
 }
@@ -26,6 +27,7 @@ const blank = (): Answers => ({
   overall: null,
   comment: '',
   dishRatings: {},
+  aspects: {},
   recommend: null,
   orderAgain: null,
 });
@@ -40,10 +42,13 @@ const ORDER_AGAIN: [OrderAgain, string][] = [
 interface Props {
   restaurant: { id: number; name: string };
   dishes: Dish[];
+  /** For a delivered order: the review is verified, and each dish is rated on four things. */
+  order?: { number: string; customerName: string };
 }
 
-export function ReviewWizard({ restaurant, dishes }: Props) {
-  const draftKey = `tastebite-review-${restaurant.id}`;
+export function ReviewWizard({ restaurant, dishes, order }: Props) {
+  const draftKey = `bitebee-review-${order?.number ?? restaurant.id}`;
+  const customerName = order?.customerName ?? '';
   const [answers, setAnswers] = useState<Answers | null>(null);
   const [photos, setPhotos] = useState<Record<number, PhotoState>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -54,9 +59,9 @@ export function ReviewWizard({ restaurant, dishes }: Props) {
     try {
       draft = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null');
     } catch {}
-    setAnswers(draft?.answers ?? blank());
+    setAnswers({ ...blank(), name: customerName, ...draft?.answers });
     if (draft?.photos) setPhotos(draft.photos);
-  }, [draftKey]);
+  }, [draftKey, customerName]);
 
   useEffect(() => {
     if (!answers) return;
@@ -75,6 +80,7 @@ export function ReviewWizard({ restaurant, dishes }: Props) {
     <Steps
       restaurant={restaurant}
       dishes={dishes}
+      order={order}
       answers={answers}
       update={(change) => setAnswers((current) => current && { ...current, ...change })}
       photos={photos}
@@ -92,7 +98,7 @@ interface StepsProps extends Props {
   onSubmitted: () => void;
 }
 
-function Steps({ restaurant, dishes, answers, update, photos, setPhotos, onSubmitted }: StepsProps) {
+function Steps({ restaurant, dishes, order, answers, update, photos, setPhotos, onSubmitted }: StepsProps) {
   const badName = nameError(answers.name);
   const stepOneDone = !badName && answers.overall !== null;
   const stepThreeDone = answers.recommend !== null && answers.orderAgain !== null;
@@ -172,9 +178,10 @@ function Steps({ restaurant, dishes, answers, update, photos, setPhotos, onSubmi
     try {
       const dishRatings = dishes.flatMap((dish) => {
         const photo = photos[dish.id];
-        const rating = answers.dishRatings[dish.id] ?? null;
+        const rating = order ? null : (answers.dishRatings[dish.id] ?? null);
+        const aspects = order ? (answers.aspects[dish.id] ?? {}) : {};
         const refs = photo?.status === 'done' ? [photo.ref] : [];
-        return rating || refs.length ? [{ dishId: dish.id, rating, photos: refs }] : [];
+        return rating || refs.length || Object.keys(aspects).length ? [{ dishId: dish.id, rating, aspects, photos: refs }] : [];
       });
       const response = await fetch('/api/reviews', {
         method: 'POST',
@@ -182,6 +189,7 @@ function Steps({ restaurant, dishes, answers, update, photos, setPhotos, onSubmi
         body: JSON.stringify({
           restaurantId: restaurant.id,
           submissionId: answers.submissionId,
+          orderNumber: order?.number,
           customerName: answers.name,
           overallRating: answers.overall,
           comment: answers.comment,
@@ -204,7 +212,7 @@ function Steps({ restaurant, dishes, answers, update, photos, setPhotos, onSubmi
         setFailure(`${result?.error ?? 'Something went wrong on our side.'} Your answers are still here.`);
       }
     } catch {
-      setFailure('We couldn’t reach TasteBite, so your review isn’t confirmed yet. Your answers are still here. Check your connection and submit again.');
+      setFailure('We couldn’t reach BiteBee, so your review isn’t confirmed yet. Your answers are still here. Check your connection and submit again.');
     }
     sendingRef.current = false;
     setSending(false);
@@ -225,15 +233,18 @@ function Steps({ restaurant, dishes, answers, update, photos, setPhotos, onSubmi
 
   return (
     <form ref={form} onSubmit={onSubmit} noValidate>
-      <p className="text-muted">{restaurant.name}</p>
-      <h1 ref={heading} tabIndex={-1} className="mt-1 text-4xl font-extrabold">
-        {TITLES[step - 1]}
+      <p className="text-muted">
+        {restaurant.name}
+        {order && ` • Order ${order.number}`}
+      </p>
+      <h1 ref={heading} tabIndex={-1} className="mt-1 text-4xl font-semibold">
+        {order && step === 1 ? 'How was your BiteBee experience?' : TITLES[step - 1]}
       </h1>
       <div className="mt-6 mb-10">
-        <p className="mb-2 font-semibold text-plum">Step {step} of 3</p>
+        <p className="mb-2 font-semibold text-brand">Step {step} of 3</p>
         <div className="grid grid-cols-3 gap-1.5" aria-hidden="true">
           {[1, 2, 3].map((n) => (
-            <span key={n} className={`h-1.5 rounded-full transition-colors duration-300 ${n <= step ? 'bg-plum' : 'bg-line'}`} />
+            <span key={n} className={`h-1.5 rounded-full transition-colors duration-300 ${n <= step ? 'bg-brand' : 'bg-line'}`} />
           ))}
         </div>
       </div>
@@ -305,6 +316,13 @@ function Steps({ restaurant, dishes, answers, update, photos, setPhotos, onSubmi
                 key={dish.id}
                 dish={dish}
                 rating={answers.dishRatings[dish.id] ?? null}
+                aspects={order && (answers.aspects[dish.id] ?? {})}
+                onAspect={(aspect, value) => {
+                  const mine = { ...answers.aspects[dish.id] };
+                  if (value) mine[aspect] = value;
+                  else delete mine[aspect];
+                  update({ aspects: { ...answers.aspects, [dish.id]: mine } });
+                }}
                 photo={photos[dish.id]}
                 onRate={(rating) => {
                   const dishRatings = { ...answers.dishRatings };
@@ -387,7 +405,7 @@ function Question<T extends string | boolean>({ legend, name, options, value, on
   const errorId = `${name}-error`;
   return (
     <fieldset aria-invalid={missing || undefined} aria-describedby={errorId}>
-      <legend className="mb-4 font-display text-2xl font-bold text-balance">{legend}</legend>
+      <legend className="mb-4 font-display text-2xl font-semibold text-balance">{legend}</legend>
       <div className={`grid gap-3 ${options.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
         {options.map(([option, label]) => (
           <label key={label} className={`choice ${missing ? 'border-error' : ''}`}>
@@ -415,7 +433,7 @@ function Confirmation({ restaurant, answers }: { restaurant: Props['restaurant']
   return (
     <div>
       <p className="text-muted">{restaurant.name}</p>
-      <h1 ref={heading} tabIndex={-1} className="mt-1 text-4xl font-extrabold">
+      <h1 ref={heading} tabIndex={-1} className="mt-1 text-4xl font-semibold">
         Thank you, {cleanName(answers.name)}
       </h1>
       <p className="mt-3 mb-8 text-lg text-muted" role="status">

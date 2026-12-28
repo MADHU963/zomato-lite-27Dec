@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import type { Dish } from '@/lib/types';
+import { ASPECTS, type Aspect, type Dish } from '@/lib/types';
 import { PHOTO_TYPES } from '@/lib/validation';
 import { Photo } from './Photo';
 import { StarInput } from './StarInput';
@@ -11,9 +11,14 @@ export type PhotoState =
   | { status: 'done'; preview: string; ref: string }
   | { status: 'error'; preview: string; message: string; retryable: boolean };
 
+const ASPECT_LABELS: Record<Aspect, string> = { taste: 'Taste', freshness: 'Freshness', portion: 'Portion size', packaging: 'Packaging' };
+
 interface Props {
   dish: Dish;
   rating: number | null;
+  /** Rate these four instead of the dish as a whole. */
+  aspects?: Partial<Record<Aspect, number>>;
+  onAspect: (aspect: Aspect, value: number | null) => void;
   photo: PhotoState | undefined;
   onRate: (rating: number | null) => void;
   onAddPhoto: (file: File) => void;
@@ -21,9 +26,9 @@ interface Props {
   onRemovePhoto: () => void;
 }
 
-export function DishCard({ dish, rating, photo, onRate, onAddPhoto, onRetry, onRemovePhoto }: Props) {
+export function DishCard({ dish, rating, aspects, onAspect, photo, onRate, onAddPhoto, onRetry, onRemovePhoto }: Props) {
   const picker = useRef<HTMLInputElement>(null);
-  const link = 'min-h-11 text-left rounded-lg font-semibold text-plum underline-offset-4 hover:underline';
+  const link = 'min-h-11 text-left rounded-lg font-semibold text-brand underline-offset-4 hover:underline';
   return (
     <li className="rounded-2xl border border-line bg-card p-4">
       <div className="grid grid-cols-[5.5rem_1fr] items-start gap-4 sm:grid-cols-[8rem_1fr]">
@@ -31,15 +36,11 @@ export function DishCard({ dish, rating, photo, onRate, onAddPhoto, onRetry, onR
           <Photo src={dish.imageUrl} alt="" note={dish.imageNote} compact sizes="128px" />
         </div>
         <div className="min-w-0">
-          <StarInput
-            name={`dish-${dish.id}`}
-            legend={dish.name}
-            legendClassName="font-display text-lg font-semibold"
-            value={rating}
-            onChange={onRate}
-            size="small"
-            clearable
-          />
+          {aspects ? (
+            <h2 className="text-lg font-semibold">{dish.name}</h2>
+          ) : (
+            <StarInput name={`dish-${dish.id}`} legend={dish.name} legendClassName="font-display text-lg font-semibold" value={rating} onChange={onRate} size="small" clearable />
+          )}
           <input
             ref={picker}
             type="file"
@@ -63,6 +64,23 @@ export function DishCard({ dish, rating, photo, onRate, onAddPhoto, onRetry, onR
         </div>
       </div>
 
+      {aspects && (
+        <div className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-2">
+          {ASPECTS.map((aspect) => (
+            <StarInput
+              key={aspect}
+              name={`dish-${dish.id}-${aspect}`}
+              legend={ASPECT_LABELS[aspect]}
+              legendClassName="font-medium"
+              value={aspects[aspect] ?? null}
+              onChange={(value) => onAspect(aspect, value)}
+              size="small"
+              hideLabel
+            />
+          ))}
+        </div>
+      )}
+
       {photo && (
         <div className="mt-4 flex items-center gap-4 border-t border-line pt-4">
           {/* A local or just-uploaded preview, so next/image has nothing to add. */}
@@ -77,7 +95,7 @@ export function DishCard({ dish, rating, photo, onRate, onAddPhoto, onRetry, onR
                   value={photo.percent}
                   max={100}
                   aria-label={`Uploading photo of ${dish.name}`}
-                  className="mt-1 h-2 w-full accent-plum"
+                  className="mt-1 h-2 w-full accent-brand"
                 />
               </>
             )}

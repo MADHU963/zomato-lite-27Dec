@@ -14,12 +14,13 @@ interface Props {
   size?: 'large' | 'small';
   /** Adds a way back to "not rated". */
   clearable?: boolean;
+  hideLabel?: boolean;
   invalid?: boolean;
   describedBy?: string;
 }
 
 /** Radio buttons underneath, so arrow keys and screen readers work as usual. */
-export function StarInput({ name, legend, legendClassName, value, onChange, size = 'large', clearable, invalid, describedBy }: Props) {
+export function StarInput({ name, legend, legendClassName, value, onChange, size = 'large', clearable, hideLabel, invalid, describedBy }: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const shown = hover ?? value ?? 0;
   const box = size === 'large' ? 'h-14 max-w-14' : 'h-11 max-w-11';
@@ -53,7 +54,7 @@ export function StarInput({ name, legend, legendClassName, value, onChange, size
             );
           })}
         </div>
-        {value !== null && (
+        {value !== null && !hideLabel && (
           <span className={size === 'large' ? 'text-lg font-semibold' : 'text-sm font-semibold'} aria-hidden="true">
             {RATING_LABELS[value - 1]}
           </span>
@@ -63,7 +64,7 @@ export function StarInput({ name, legend, legendClassName, value, onChange, size
             type="button"
             onClick={() => onChange(null)}
             aria-label={`Clear rating: ${legend}`}
-            className="min-h-11 rounded-lg px-2 text-sm font-medium text-plum underline underline-offset-4"
+            className="min-h-11 rounded-lg px-2 text-sm font-medium text-brand underline underline-offset-4"
           >
             Clear
           </button>

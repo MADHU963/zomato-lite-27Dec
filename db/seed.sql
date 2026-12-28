@@ -1,5 +1,5 @@
--- The restaurant and the three dishes named in the PRD. No reviews are seeded:
--- every rating the app shows comes from a review somebody submitted.
+-- TasteBite, the first restaurant, and its three dishes. scripts/setup-db.mjs then adds
+-- the ordering details, the demo restaurants, their labelled sample reviews and the coupons.
 
 insert into restaurants (id, name, cuisine, area, hero_image_url, hero_image_note)
 values (1, 'TasteBite', 'Indian', 'Ludhiana', '/images/hero-wraps.jpg', 'Stock photo')

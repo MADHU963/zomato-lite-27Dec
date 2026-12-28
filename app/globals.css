@@ -2,21 +2,56 @@
 
 @theme {
   --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fredoka Variable', ui-rounded, ui-sans-serif, system-ui, sans-serif;
 
-  --color-paper: #fcf8f3;
+  --color-paper: #fffcfd;
   --color-card: #ffffff;
-  --color-sand: #f3e9de;
-  --color-line: #e4d8cc;
-  --color-field: #94857a;
-  --color-ink: #241a20;
-  --color-muted: #6b5c62;
-  --color-plum: #8a1549;
-  --color-plum-dark: #6c0f38;
-  --color-plum-soft: #f9ebf1;
-  --color-star: #d9680f;
-  --color-star-empty: #e2d6ca;
+  --color-sand: #fff1f6;
+  --color-line: #e8e4ee;
+  --color-field: #878ca1;
+  --color-ink: #293447;
+  --color-muted: #5b657c;
+  /* Text and buttons use a deeper pink than the logo, so white on pink stays readable. */
+  --color-brand: #cf3672;
+  --color-brand-dark: #ad2459;
+  --color-brand-soft: #fff1f6;
+  --color-pink: #f48fb1;
+  --color-pink-deep: #e85d91;
+  --color-sky: #75b9f2;
+  --color-blue: #2d6dba;
+  --color-blue-soft: #eef7ff;
+  --color-bee: #ffd45c;
+  --color-veg: #238b57;
+  --color-veg-soft: #e8f6ee;
+  --color-nonveg: #c2372c;
+  --color-star: #d97a00;
+  --color-star-empty: #dcdfe9;
   --color-error: #b3261e;
+
+  --shadow-soft: 0 1px 2px rgb(41 52 71 / 0.05), 0 6px 20px rgb(41 52 71 / 0.07);
+  --shadow-lift: 0 2px 4px rgb(41 52 71 / 0.06), 0 14px 34px rgb(41 52 71 / 0.13);
+  --animate-pop: pop 0.28s ease-out;
+  --animate-rise: rise 0.25s ease-out;
+  --animate-progress: progress 8s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+  @keyframes progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(0.95);
+    }
+  }
+  @keyframes pop {
+    40% {
+      transform: scale(1.25);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+  }
 }
 
 @layer base {
@@ -33,7 +68,7 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-plum);
+    outline: 3px solid var(--color-brand);
     outline-offset: 3px;
   }
   [tabindex='-1']:focus-visible {
@@ -45,34 +80,66 @@
   .btn {
     @apply inline-flex min-h-13 items-center justify-center rounded-xl px-6 text-lg font-semibold transition-colors duration-150;
   }
-  .btn-primary {
-    @apply bg-plum text-white hover:bg-plum-dark;
+  .btn-sm {
+    @apply min-h-11 rounded-lg px-4 text-base;
   }
+  .btn-outline {
+    @apply border border-brand bg-card text-brand hover:bg-brand-soft;
+  }
+  .btn-primary {
+    @apply bg-brand text-white hover:bg-brand-dark;
+  }
+  .btn:disabled,
   .btn-primary[aria-disabled='true'] {
-    @apply cursor-not-allowed bg-line text-muted;
+    @apply cursor-not-allowed border-transparent bg-line text-muted;
   }
   .btn-quiet {
-    @apply text-plum hover:bg-plum-soft;
+    @apply text-brand hover:bg-brand-soft;
   }
   .field {
     @apply w-full rounded-xl border border-field bg-card px-4 py-3 text-lg placeholder:text-muted;
+  }
+  .panel {
+    @apply rounded-2xl bg-card p-5 shadow-soft sm:p-6;
+  }
+  .chip {
+    @apply inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-card px-4 text-[0.9375rem] font-medium whitespace-nowrap transition-colors duration-150 hover:border-brand;
+  }
+  .chip-on,
+  .chip:has(:checked) {
+    @apply border-brand bg-brand-soft text-brand-dark;
+  }
+  .link {
+    @apply rounded font-semibold text-brand underline-offset-4 hover:underline;
+  }
+  .shelf {
+    @apply -mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pt-1 pb-6 sm:-mx-8 sm:scroll-px-8 sm:px-8;
+    scrollbar-width: thin;
+  }
+  .shelf > * {
+    @apply shrink-0 snap-start;
+  }
+  dialog.sheet {
+    @apply m-auto w-[min(32rem,calc(100%-2rem))] max-w-none overflow-hidden rounded-3xl bg-card p-0 text-ink shadow-lift open:animate-rise;
+    max-height: min(44rem, calc(100dvh - 2rem));
   }
   .field[aria-invalid='true'] {
     @apply border-error;
   }
   .choice {
-    @apply flex min-h-16 cursor-pointer items-center justify-center rounded-xl border border-field bg-card text-lg font-semibold transition-colors duration-150 hover:border-plum;
+    @apply flex min-h-16 cursor-pointer items-center justify-center rounded-xl border border-field bg-card text-lg font-semibold transition-colors duration-150 hover:border-brand;
   }
   .choice:has(:checked) {
-    @apply border-plum bg-plum text-white;
+    @apply border-brand bg-brand text-white;
   }
   .choice:has(:focus-visible),
+  .chip:has(:focus-visible),
   .star:has(:focus-visible) {
-    outline: 3px solid var(--color-plum);
+    outline: 3px solid var(--color-brand);
     outline-offset: 2px;
   }
   dialog::backdrop {
-    background: rgb(36 26 32 / 0.8);
+    background: rgb(41 52 71 / 0.6);
   }
 }
 

@@ -20,7 +20,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
         </button>
       }
     >
-      We couldn’t reach the restaurant’s details just now.
+      We couldn’t reach BiteBee’s kitchen just now. Nothing has been lost.
     </Message>
   );
 }

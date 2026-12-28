@@ -1,6 +1,58 @@
-import { redirect } from 'next/navigation';
+import { Categories } from '@/components/Categories';
+import { DishTile } from '@/components/DishTile';
+import { Promos } from '@/components/Promos';
+import { RestaurantCard } from '@/components/RestaurantCard';
+import { SearchBox } from '@/components/SearchBox';
+import { Shelf } from '@/components/Shelf';
+import { getCatalog } from '@/lib/catalog';
+import { getPlace } from '@/lib/place';
+import { greeting } from '@/lib/time';
+import type { RestaurantCard as Card } from '@/lib/types';
 
-// TasteBite has one restaurant for now, so its page is the landing page.
-export default function Home() {
-  redirect('/restaurant/1');
+export const dynamic = 'force-dynamic';
+
+export default async function Home() {
+  const place = await getPlace();
+  const { restaurants, dishes, categories } = await getCatalog(place);
+  const top = (list: Card[], by: (a: Card, b: Card) => number) => [...list].sort((a, b) => Number(b.isOpen) - Number(a.isOpen) || by(a, b)).slice(0, 8);
+  const cards = (list: Card[]) => list.map((r) => <RestaurantCard key={r.id} r={r} />);
+  const near = (a: Card, b: Card) => a.distanceKm - b.distanceKm;
+  const popular = [...dishes].sort((a, b) => b.orders - a.orders || Number(b.isBestseller) - Number(a.isBestseller) || b.ratingCount - a.ratingCount || a.id - b.id);
+  // Two dishes at most from one kitchen, so the row shows some variety.
+  const seen = new Map<number, number>();
+  const mostOrdered = popular.filter((d) => {
+    const n = (seen.get(d.restaurantId) ?? 0) + 1;
+    seen.set(d.restaurantId, n);
+    return n <= 2;
+  }).slice(0, 10);
+  const wide = 'w-[min(19rem,82vw)]';
+
+  return (
+    <main className="mx-auto grid max-w-7xl gap-10 px-5 pt-6 *:min-w-0 sm:px-8 sm:pt-8">
+      <div>
+        <h1 className="text-3xl leading-tight font-semibold sm:text-4xl">{greeting()} What are you craving today?</h1>
+        <p className="mt-1 text-lg text-muted">Discover delicious food around you.</p>
+        <SearchBox className="mt-4 lg:hidden" />
+      </div>
+      <Promos />
+      <section aria-labelledby="categories">
+        <h2 id="categories" className="mb-3 text-2xl font-semibold">
+          What’s on your mind?
+        </h2>
+        <Categories categories={categories} />
+      </section>
+      <Shelf title="Restaurants near you" note={`Distances from ${place.label}`} href="/explore?sort=nearest" width={wide}>{cards(top(restaurants, near))}</Shelf>
+      <Shelf title="Most ordered dishes" href="/explore?sort=popular" width="w-60">
+        {mostOrdered.map((d) => (
+          <DishTile key={d.id} dish={d} shop={{ id: d.restaurantId, name: d.restaurantName }} open={d.restaurantOpen} showShop />
+        ))}
+      </Shelf>
+      <Shelf title="Popular restaurants" href="/explore?sort=popular" width={wide}>{cards(top(restaurants, (a, b) => b.orders - a.orders || b.totalReviews - a.totalReviews || near(a, b)))}</Shelf>
+      <Shelf title="Highest-rated restaurants" href="/explore?sort=rating" width={wide}>{cards(top(restaurants, (a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0)))}</Shelf>
+      <Shelf title="Pure vegetarian" note="Kitchens that serve only vegetarian food" href="/explore?pureVeg=1" width={wide}>{cards(top(restaurants.filter((r) => r.vegType === 'pure_veg'), near))}</Shelf>
+      <Shelf title="Best offers near you" href="/explore?offers=1" width={wide}>{cards(top(restaurants.filter((r) => r.offer), near))}</Shelf>
+      <Shelf title="Fast delivery" note="With you in about 30 minutes or less" href="/explore?fast=1" width={wide}>{cards(top(restaurants.filter((r) => r.etaMax <= 30), (a, b) => a.etaMin - b.etaMin))}</Shelf>
+      <Shelf title="Newly added restaurants" href="/explore?sort=newest" width={wide}>{cards(top(restaurants, (a, b) => b.joinedOn.localeCompare(a.joinedOn)))}</Shelf>
+    </main>
+  );
 }

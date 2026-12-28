@@ -2,7 +2,6 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
-import bee from '@/public/images/tastebite-bee.png';
 
 interface Props {
   src: string | null;
@@ -15,13 +14,13 @@ interface Props {
   className?: string;
 }
 
-/** Fills its (relative, sized) parent. Falls back to a labelled TasteBite placeholder. */
+/** Fills its (relative, sized) parent. Falls back to a labelled BiteBee placeholder. */
 export function Photo({ src, alt, sizes, note, compact, priority, className = '' }: Props) {
   const [broken, setBroken] = useState(false);
   if (!src || broken) {
     return (
       <span className="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-sand p-2 text-center text-xs font-medium text-muted">
-        <Image src={bee} alt="" sizes="40px" className="size-10 opacity-60" />
+        <img src="/brand/bitebee-mascot.svg" alt="" className="size-10 opacity-60" />
         <span>
           <span className="sr-only">{alt}: </span>No photo yet
         </span>
@@ -34,6 +33,8 @@ export function Photo({ src, alt, sizes, note, compact, priority, className = ''
         src={src}
         alt={alt}
         fill
+        // Our own food photos are already small WebP files.
+        unoptimized={src.startsWith('/images/food/')}
         sizes={sizes}
         priority={priority}
         className={`object-cover ${className}`}

@@ -1,5 +1,5 @@
 // Shared by the form (instant feedback) and the API (the check that counts).
-import type { OrderAgain } from './types.ts';
+import { ASPECTS, type Aspect, type OrderAgain } from './types.ts';
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 50;
@@ -11,6 +11,8 @@ export const RATING_LABELS = ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'] 
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
+
+export const isOrderNumber = (value: unknown): value is string => typeof value === 'string' && /^BB-\d{4}-\d{6,}$/.test(value);
 
 const length = (text: string) => [...text].length;
 
@@ -51,7 +53,9 @@ export interface ReviewInput {
   customerName: string;
   overallRating: number;
   comment: string | null;
-  dishes: { dishId: number; rating: number | null; photo: string | null }[];
+  /** Set for a verified review of a delivered order. */
+  orderNumber: string | null;
+  dishes: { dishId: number; rating: number | null; aspects: Partial<Record<Aspect, number>>; photo: string | null }[];
   wouldRecommend: boolean;
   wouldOrderAgain: OrderAgain;
 }
@@ -65,6 +69,8 @@ export function parseReview(body: unknown): Parsed {
 
   if (!isId(b.restaurantId)) return fail('restaurantId must be a whole number.');
   if (b.submissionId != null && !isUuid(b.submissionId)) return fail('submissionId must be a UUID.');
+
+  if (b.orderNumber != null && !isOrderNumber(b.orderNumber)) return fail('orderNumber must look like BB-2026-000123.');
 
   if (typeof b.customerName !== 'string') return fail('Enter your name.');
   const badName = nameError(b.customerName);
@@ -89,8 +95,18 @@ export function parseReview(body: unknown): Parsed {
     const photos = d.photos ?? [];
     if (!Array.isArray(photos) || !photos.every(isUuid)) return fail('Dish photos must be references returned by the upload.');
     if (photos.length > 1) return fail('Add one photo per dish.');
-    if (d.rating == null && photos.length === 0) return fail('Each dish entry needs a rating or a photo.');
-    dishes.push({ dishId: d.dishId, rating: (d.rating as number | null) ?? null, photo: photos[0] ?? null });
+    const aspects: Partial<Record<Aspect, number>> = {};
+    for (const aspect of ASPECTS) {
+      const value = (d.aspects as Record<string, unknown> | undefined)?.[aspect];
+      if (value == null) continue;
+      if (!isRating(value)) return fail('Dish ratings must be from 1 to 5 stars.');
+      aspects[aspect] = value;
+    }
+    const given = Object.values(aspects);
+    // The dish's own rating is the average of what was rated about it.
+    const rating = given.length ? Math.round((given.reduce((a, n) => a + n, 0) / given.length) * 10) / 10 : ((d.rating as number | null) ?? null);
+    if (rating == null && photos.length === 0) return fail('Each dish entry needs a rating or a photo.');
+    dishes.push({ dishId: d.dishId, rating, aspects, photo: photos[0] ?? null });
   }
 
   if (typeof b.wouldRecommend !== 'boolean') return fail('Say whether you would recommend the restaurant.');
@@ -103,6 +119,7 @@ export function parseReview(body: unknown): Parsed {
     value: {
       restaurantId: b.restaurantId,
       submissionId: b.submissionId ?? null,
+      orderNumber: b.orderNumber ?? null,
       customerName: cleanName(b.customerName),
       overallRating: b.overallRating,
       comment: comment || null,
