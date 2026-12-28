@@ -5,6 +5,7 @@ import { DishTile } from '@/components/DishTile';
 import { Icon } from '@/components/Icon';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { SearchBox } from '@/components/SearchBox';
+import { VegSwitch } from '@/components/VegSwitch';
 import { SortSelect } from '@/components/SortSelect';
 import { getCatalog, parseFilters, search, SORTS } from '@/lib/catalog';
 import { getPlace } from '@/lib/place';
@@ -34,7 +35,6 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
   };
   const chips: [string, string, string, boolean][] = [
     ['Pure Veg', 'pureVeg', '1', f.pureVeg],
-    ['Veg food', 'diet', 'veg', f.diet === 'veg'],
     ['Non-veg food', 'diet', 'nonveg', f.diet === 'nonveg'],
     ['Vegan', 'diet', 'vegan', f.diet === 'vegan'],
     ['Rated 4.0+', 'rated', '1', f.rated],
@@ -43,7 +43,7 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
     ['Free delivery', 'freeDelivery', '1', f.freeDelivery],
     ['Offers', 'offers', '1', f.offers],
   ];
-  const anyFilter = Boolean(f.q || f.category || chips.some(([, , , on]) => on));
+  const anyFilter = Boolean(f.q || f.category || f.diet || chips.some(([, , , on]) => on));
   const showDishes = Boolean(f.q || f.category || f.diet) && dishes.length > 0;
   const listed = params.all === '1' ? dishes : dishes.slice(0, DISHES_SHOWN);
   const title = f.q ? `Results for “${f.q}”` : (category?.name ?? (f.pureVeg ? 'Pure vegetarian restaurants' : 'Explore'));
@@ -55,7 +55,10 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
         {restaurants.length} {restaurants.length === 1 ? 'restaurant' : 'restaurants'}
         {showDishes && ` and ${dishes.length} ${dishes.length === 1 ? 'dish' : 'dishes'}`} near {place.label}
       </p>
-      <SearchBox query={f.q} className="mt-4 mb-6 lg:hidden" />
+      <div className="mt-4 mb-6 flex gap-3">
+        <SearchBox query={f.q} className="min-w-0 flex-1 lg:hidden" />
+        <VegSwitch on={f.diet === 'veg'} href={toggle('diet', 'veg', f.diet === 'veg')} />
+      </div>
       <div className="mt-6">
         <Categories categories={catalog.categories} active={f.pureVeg && !f.category ? 'pure-veg' : f.category} />
       </div>

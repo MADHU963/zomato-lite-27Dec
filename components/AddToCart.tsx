@@ -5,7 +5,10 @@ import type { Dish } from '@/lib/types';
 import { rupees } from '@/lib/time';
 import { useCart } from './Cart';
 import { Dialog } from './Dialog';
+import { Photo } from './Photo';
 import { Quantity } from './Quantity';
+import { StarShape } from './Stars';
+import { VegMark } from './Veg';
 
 type Chosen = Record<string, string[]>;
 const defaults = (dish: Dish): Chosen => Object.fromEntries(dish.options.filter((g) => g.type === 'single').map((g) => [g.id, [g.choices[0]!.id]]));
@@ -58,6 +61,23 @@ export function AddToCart({ dish, shop, open }: { dish: Dish; shop: { id: number
         }
       >
         <div className="grid gap-6">
+          <div>
+            <div className="relative aspect-[2/1] overflow-hidden rounded-2xl">
+              <Photo src={dish.imageUrl} alt="" sizes="480px" />
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <VegMark isVeg={dish.isVeg} isVegan={dish.isVegan} />
+              {dish.averageRating !== null && (
+                <span className="inline-flex items-center gap-1 font-semibold">
+                  <StarShape className="size-4 text-star" />
+                  {dish.averageRating.toFixed(1)}
+                  <span className="sr-only"> out of 5</span>
+                </span>
+              )}
+              <span className="ml-auto text-lg font-semibold">{rupees(dish.price)}</span>
+            </div>
+            {dish.description && <p className="mt-1 text-muted">{dish.description}</p>}
+          </div>
           {dish.options.map((group) => (
             <fieldset key={group.id}>
               <legend className="mb-1 text-lg font-semibold">

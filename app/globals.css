@@ -78,10 +78,10 @@
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-13 items-center justify-center rounded-xl px-6 text-lg font-semibold transition-colors duration-150;
+    @apply inline-flex min-h-13 items-center justify-center rounded-full px-6 text-lg font-semibold transition-colors duration-150;
   }
   .btn-sm {
-    @apply min-h-11 rounded-lg px-4 text-base;
+    @apply min-h-11 rounded-full px-4 text-base;
   }
   .btn-outline {
     @apply border border-brand bg-card text-brand hover:bg-brand-soft;
@@ -111,6 +111,10 @@
   }
   .link {
     @apply rounded font-semibold text-brand underline-offset-4 hover:underline;
+  }
+  /* A short pink bar beside section headings. */
+  .marked {
+    @apply border-l-5 border-brand pl-3;
   }
   .shelf {
     @apply -mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pt-1 pb-6 sm:-mx-8 sm:scroll-px-8 sm:px-8;

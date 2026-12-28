@@ -13,6 +13,7 @@ import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
 import { Photo } from './Photo';
 import { ReorderButton } from './ReorderButton';
+import { RouteMap } from './RouteMap';
 import { VegMark } from './Veg';
 
 const ICONS: Record<OrderStep, IconName> = { placed: 'orders', accepted: 'shop', preparing: 'pot', ready: 'bag', picked_up: 'bag', out_for_delivery: 'bike', delivered: 'home' };
@@ -116,6 +117,7 @@ export function OrderView({ order, isNew }: { order: Order; isNew: boolean }) {
                 </h2>
                 {active && expected && <p className="font-semibold">Expected by {timeOnly.format(expected)}</p>}
               </div>
+              <RouteMap step={order.status as OrderStep} restaurant={order.restaurant.name} home={order.addressLabel} />
               <ol>
                 {ORDER_STEPS.map((step, i) => {
                   const done = i < at || order.status === 'delivered';

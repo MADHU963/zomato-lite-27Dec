@@ -8,7 +8,7 @@ export function Shelf({ title, note, href, width, children }: { title: string; n
   return (
     <section aria-labelledby={id}>
       <div className="mb-3 flex items-end justify-between gap-4">
-        <div>
+        <div className="marked">
           <h2 id={id} className="text-2xl font-semibold">
             {title}
           </h2>

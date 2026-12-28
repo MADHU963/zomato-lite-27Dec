@@ -46,8 +46,13 @@ export function Promos() {
         <button type="button" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Previous promotion" className="grid size-11 place-items-center rounded-full text-white disabled:opacity-40">
           <Icon name="left" />
         </button>
-        <span className="text-sm font-semibold text-white tabular-nums" aria-live="polite">
-          {at + 1} / {PROMOS.length}
+        <span className="flex gap-1.5" aria-hidden="true">
+          {PROMOS.map((p, i) => (
+            <span key={p.title} className={`h-2 rounded-full transition-all duration-200 ${i === at ? 'w-6 bg-bee' : 'w-2 bg-white/70'}`} />
+          ))}
+        </span>
+        <span className="sr-only" aria-live="polite">
+          Promotion {at + 1} of {PROMOS.length}
         </span>
         <button type="button" onClick={() => go(at + 1)} disabled={at === PROMOS.length - 1} aria-label="Next promotion" className="grid size-11 place-items-center rounded-full text-white disabled:opacity-40">
           <Icon name="right" />

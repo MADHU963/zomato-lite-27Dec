@@ -58,10 +58,12 @@ export function BottomNav() {
           return (
             <li key={href}>
               <Link href={href} aria-current={on ? 'page' : undefined} className={`relative flex min-h-15 flex-col items-center justify-center gap-0.5 text-xs font-medium ${on ? 'text-brand' : 'text-muted'}`}>
-                <Icon name={icon} className="size-6" />
+                <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors duration-150 ${on ? 'bg-brand text-white' : ''}`}>
+                  <Icon name={icon} />
+                </span>
                 {label}
                 {href === '/cart' && (
-                  <span className="absolute top-1 left-[calc(50%+4px)]">
+                  <span className="absolute top-0.5 left-[calc(50%+8px)]">
                     <CartCount />
                   </span>
                 )}
