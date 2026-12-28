@@ -13,7 +13,7 @@ const DIETS = [
 ] as const;
 type Diet = (typeof DIETS)[number][0];
 
-export function Menu({ dishes, shop, open }: { dishes: Dish[]; shop: { id: number; name: string }; open: boolean }) {
+export function Menu({ dishes, shop, open, closedLabel }: { dishes: Dish[]; shop: { id: number; name: string }; open: boolean; closedLabel?: string }) {
   const [diet, setDiet] = useState<Diet | null>(null);
   const [query, setQuery] = useState('');
   const fits: Record<Diet, (d: Dish) => boolean> = { veg: (d) => d.isVeg === true, nonveg: (d) => d.isVeg === false, vegan: (d) => d.isVegan };
@@ -65,7 +65,7 @@ export function Menu({ dishes, shop, open }: { dishes: Dish[]; shop: { id: numbe
               <ul className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
                 {list.map((dish) => (
                   <li key={dish.id}>
-                    <DishTile dish={dish} shop={shop} open={open} row />
+                    <DishTile dish={dish} shop={shop} open={open} closedLabel={closedLabel} row />
                   </li>
                 ))}
               </ul>

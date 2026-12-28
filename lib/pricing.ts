@@ -1,9 +1,9 @@
 import { applyCoupon, findCoupon } from './coupons.ts';
-import { travelMinutes } from './catalog.ts';
+import { SERVICE_AREAS, travelMinutes } from './catalog.ts';
 import { db } from './db.ts';
-import { DELIVERY_RADIUS_KM, distanceKm } from './places.ts';
+import { distanceKm, placeName, serves, type ServiceArea } from './places.ts';
 import { hoursLabel, isOpenNow, rupees } from './time.ts';
-import type { CartItem, OptionGroup, Quote, QuoteLine } from './types.ts';
+import type { CartItem, OptionGroup, Place, Quote, QuoteLine } from './types.ts';
 
 export const PLATFORM_FEE = 5;
 export const TAX_PERCENT = 5;
@@ -49,6 +49,7 @@ function priceOptions(groups: OptionGroup[], chosen: Record<string, string[]>) {
 export interface PricedCart extends Quote {
   priced: (QuoteLine & { options: Record<string, string[]> })[];
   firstOrderOffer: boolean;
+  couponLimit: number | null;
 }
 
 /** Prices a cart from the menu in the database. The browser's own numbers are never used. */
@@ -56,15 +57,15 @@ export async function priceCart(input: {
   restaurantId: number;
   items: CartItem[];
   couponCode: string | null;
-  place: { lat: number; lng: number };
+  place: Place | null;
   userId: number | null;
 }): Promise<PricedCart | null> {
   const [[restaurants, dishes, previous], coupon] = await Promise.all([
     db().transaction((sql) => [
       sql.query(
-        `select id, name, logo_url as "logoUrl", lat, lng, delivery_fee, min_order, prep_minutes,
+        `select id, name, logo_url as "logoUrl", lat, lng, delivery_fee, min_order, prep_minutes, city_id as "cityId", operating_status as status, ${SERVICE_AREAS},
                 to_char(opens_at, 'HH24:MI') as opens, to_char(closes_at, 'HH24:MI') as closes
-         from restaurants where id = $1 and lat is not null and lng is not null`,
+         from restaurants r where id = $1 and lat is not null and lng is not null`,
         [input.restaurantId],
       ),
       sql.query(
@@ -72,7 +73,10 @@ export async function priceCart(input: {
          where restaurant_id = $1 and active and price is not null and id = any($2::int[])`,
         [input.restaurantId, input.items.map((i) => i.dishId)],
       ),
-      sql.query(`select 1 from orders where user_id = $1 and status not in ('cancelled', 'payment_pending') limit 1`, [input.userId]),
+      sql.query(
+        `select count(*)::int as orders, (count(*) filter (where coupon_code = $2))::int as uses from orders where user_id = $1 and status not in ('cancelled', 'payment_pending')`,
+        [input.userId, input.couponCode],
+      ),
     ]),
     input.couponCode ? findCoupon(input.couponCode) : null,
   ]);
@@ -96,12 +100,16 @@ export async function priceCart(input: {
 
   const subtotal = priced.reduce((sum, l) => sum + l.lineTotal, 0);
   const deliveryFee = r.delivery_fee as number;
-  const km = distanceKm(input.place, { lat: r.lat, lng: r.lng });
+  const { place } = input;
+  const here = place && serves(r as { lat: number; lng: number; cityId: number; areas: ServiceArea[] }, place) ? distanceKm(place, r as { lat: number; lng: number }) : null;
   let discount = 0;
   let couponResult: Quote['coupon'] = null;
   if (input.couponCode) {
     const result = coupon
-      ? applyCoupon(coupon, { restaurantId: input.restaurantId, subtotal, deliveryFee, hasOrderedBefore: input.userId ? Boolean(previous?.length) : null })
+      ? applyCoupon(coupon, {
+          restaurantId: input.restaurantId, cityId: r.cityId, subtotal, deliveryFee,
+          hasOrderedBefore: input.userId ? previous![0]!.orders > 0 : null, timesUsed: previous![0]!.uses,
+        })
       : { discount: 0, reason: 'We don’t recognise that code.' };
     discount = result.discount;
     couponResult = { code: input.couponCode, applied: !result.reason, message: result.reason ?? `You save ${rupees(discount)}.` };
@@ -112,7 +120,9 @@ export async function priceCart(input: {
 
   let problem: string | null = null;
   if (!priced.length) problem = 'Your cart is empty.';
-  else if (km > DELIVERY_RADIUS_KM) problem = `${r.name} is ${km.toLocaleString('en-IN')} km away and delivers up to ${DELIVERY_RADIUS_KM} km. Choose a closer delivery area.`;
+  else if (!place) problem = 'Choose where you would like this delivered.';
+  else if (here === null) problem = `We’re sorry! ${r.name} does not currently deliver to ${placeName(place)}.`;
+  else if (r.status !== 'active') problem = `${r.name} isn’t taking orders at the moment.`;
   else if (!isOpenNow(r.opens, r.closes)) problem = `${r.name} is closed right now. Hours: ${hoursLabel(r.opens, r.closes)}.`;
   else if (subtotal < r.min_order) problem = `Add ${rupees(r.min_order - subtotal)} more to reach this restaurant’s ${rupees(r.min_order)} minimum.`;
 
@@ -123,9 +133,11 @@ export async function priceCart(input: {
     dropped, subtotal, deliveryFee, platformFee: PLATFORM_FEE, taxes, discount,
     total: subtotal + deliveryFee + PLATFORM_FEE + taxes - discount,
     coupon: couponResult,
-    distanceKm: km,
-    etaMinutes: r.prep_minutes + travelMinutes(km) + 5,
+    distanceKm: here,
+    etaMinutes: here === null ? null : r.prep_minutes + travelMinutes(here) + 5,
     problem,
+    wrongPlace: priced.length > 0 && here === null,
     firstOrderOffer: Boolean(couponResult?.applied && coupon?.firstOrderOnly),
+    couponLimit: couponResult?.applied ? (coupon?.customerLimit ?? null) : null,
   };
 }

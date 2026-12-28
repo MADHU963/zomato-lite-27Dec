@@ -3,13 +3,20 @@
 import { useEffect, useState } from 'react';
 import { Field } from './Field';
 
-/** What the server said about the last code. `code` is null when it won't be shown on this browser. */
-export interface SentOtp {
-  code: string | null;
+/** What the API answers when it issues a code. */
+export interface OtpReply {
+  /** The contact, mostly hidden. */
+  to: string;
+  /** Nothing was really sent: test mode. */
+  test: boolean;
+  testOtp?: string | null;
+}
+export interface SentOtp extends OtpReply {
   at: number;
 }
+export const toSent = (reply: OtpReply): SentOtp => ({ ...reply, at: Date.now() });
 
-export function OtpInput({ sent, value, onChange, error, onResend }: { sent: SentOtp; value: string; onChange: (value: string) => void; error?: string; onResend: () => Promise<void> }) {
+export function OtpInput({ sent, value, onChange, error, onResend, label = '6-digit OTP' }: { sent: SentOtp; value: string; onChange: (value: string) => void; error?: string; onResend: () => Promise<void>; label?: string }) {
   const [now, setNow] = useState(sent.at);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -21,13 +28,17 @@ export function OtpInput({ sent, value, onChange, error, onResend }: { sent: Sen
 
   return (
     <div className="grid gap-4">
-      {sent.code ? (
+      {!sent.test ? (
+        <p role="status" className="rounded-xl bg-veg-soft px-4 py-3">
+          Verification code sent to <strong>{sent.to}</strong>. It expires in 5 minutes.
+        </p>
+      ) : sent.testOtp ? (
         <div className="rounded-xl border border-dashed border-blue bg-blue-soft px-4 py-3">
-          <p className="font-semibold text-blue">Demo mode: test OTP</p>
+          <p className="font-semibold text-blue">Test mode: OTP for {sent.to}</p>
           <p className="my-1 font-mono text-3xl font-bold tracking-[0.3em]" data-testid="test-otp">
-            {sent.code}
+            {sent.testOtp}
           </p>
-          <p className="text-sm text-muted">No text message or email is sent. Type this code below. It works once and expires in 5 minutes.</p>
+          <p className="text-sm text-muted">This demo doesn’t send real emails or text messages yet. Type this code below. It works once and expires in 5 minutes.</p>
         </div>
       ) : (
         <div className="rounded-xl bg-blue-soft px-4 py-3">
@@ -38,7 +49,7 @@ export function OtpInput({ sent, value, onChange, error, onResend }: { sent: Sen
         </div>
       )}
       <Field
-        label="6-digit OTP"
+        label={label}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
         inputMode="numeric"

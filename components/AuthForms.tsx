@@ -6,7 +6,9 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { checkRegistration, passwordError } from '@/lib/account';
 import { send } from '@/lib/client';
 import { Field, PasswordField } from './Field';
-import { OtpInput, type SentOtp } from './Otp';
+import { Icon } from './Icon';
+import { OtpInput, toSent, type OtpReply, type SentOtp } from './Otp';
+import { VerifyContact } from './VerifyContact';
 
 type Errors = Record<string, string>;
 
@@ -23,9 +25,9 @@ function useOtp() {
   const [sent, setSent] = useState<SentOtp | null>(null);
   const [otp, setOtp] = useState('');
   async function request(body: Record<string, unknown>) {
-    const result = await send<{ testOtp: string | null }>('/api/auth/otp', body);
+    const result = await send<OtpReply>('/api/auth/otp', body);
     if (result.ok) {
-      setSent({ code: result.data.testOtp, at: Date.now() });
+      setSent(toSent(result.data));
       setOtp('');
     }
     return result;
@@ -42,84 +44,86 @@ function useArrive(next: string) {
   };
 }
 
-export function RegisterForm({ next }: { next: string }) {
+/** The account is only created once the email address and the mobile number have each been verified with their own OTP. */
+export function RegisterForm({ next = '/', initial, onDone }: { next?: string; /** Filled in already, at checkout. */ initial?: { email?: string; mobile?: string }; onDone?: () => void }) {
   const arrive = useArrive(next);
-  const [v, setV] = useState({ name: '', email: '', mobile: '', password: '', confirm: '' });
+  const [v, setV] = useState({ name: '', email: initial?.email ?? '', mobile: initial?.mobile ?? '', password: '', confirm: '' });
+  const [proof, setProof] = useState<{ email: string | null; mobile: string | null }>({ email: null, mobile: null });
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
-  const { sent, setSent, otp, setOtp, request } = useOtp();
-  const bind = (key: keyof typeof v) => ({
-    value: v[key],
-    error: errors[key],
-    onChange: (e: { target: { value: string } }) => {
-      setV({ ...v, [key]: e.target.value });
-      setErrors({ ...errors, [key]: '' });
+  const set = (key: keyof typeof v, value: string) => {
+    setV((old) => ({ ...old, [key]: value }));
+    setErrors((old) => ({ ...old, [key]: '' }));
+  };
+  const bind = (key: 'name' | 'password' | 'confirm') => ({ value: v[key], error: errors[key], onChange: (e: { target: { value: string } }) => set(key, e.target.value) });
+  const contact = (kind: 'email' | 'mobile') => ({
+    kind,
+    purpose: 'register' as const,
+    value: v[kind],
+    error: errors[kind],
+    onChange: (value: string) => set(kind, value),
+    verified: proof[kind] !== null,
+    onVerified: (value: string | null) => {
+      setProof((old) => ({ ...old, [kind]: value }));
+      setFailure('');
     },
   });
+  const left = [proof.email === null && 'email address', proof.mobile === null && 'mobile number'].filter(Boolean).join(' and ');
 
-  async function getCode() {
-    const result = await request({ purpose: 'register', ...v });
-    if (result.ok) return setFailure('');
-    if (Object.keys(result.fields).length) {
-      setErrors(result.fields);
-      setSent(null);
-    }
-    setFailure(result.error);
-  }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     setFailure('');
-    if (!sent) {
-      const checked = checkRegistration(v);
-      if ('errors' in checked) return setErrors(checked.errors);
-      setBusy(true);
-      await getCode();
-      return setBusy(false);
-    }
+    const checked = checkRegistration(v);
+    if ('errors' in checked) return setErrors(checked.errors);
+    if (left) return setFailure(`Verify your ${left} first.`);
     setBusy(true);
-    const result = await send('/api/auth/register', { ...v, otp });
-    if (result.ok) return arrive();
+    const result = await send('/api/auth/register', { ...v, emailProof: proof.email, mobileProof: proof.mobile });
+    if (result.ok) return onDone ? onDone() : arrive();
     setBusy(false);
+    // A proof lasts 30 minutes. Ask again for whichever ran out.
+    const redo = (result.data?.unverified ?? []) as string[];
+    if (redo.length) setProof((old) => ({ email: redo.includes('email') ? null : old.email, mobile: redo.includes('mobile') ? null : old.mobile }));
     setErrors(result.fields);
-    if (!result.fields.otp) setFailure(result.error);
+    setFailure(result.error);
   }
 
+  const step = (n: number, title: string, done: boolean) => (
+    <h2 className="flex items-center gap-2.5 text-lg font-semibold">
+      <span className={`grid size-7 shrink-0 place-items-center rounded-full text-sm text-white ${done ? 'bg-veg' : 'bg-brand'}`}>{done ? <Icon name="check" className="size-4" /> : n}</span>
+      {title}
+    </h2>
+  );
   return (
     <form onSubmit={submit} noValidate className="grid gap-5">
-      {!sent ? (
-        <>
-          <Field label="Full name" autoComplete="name" {...bind('name')} />
-          <Field label="Email" type="email" autoComplete="email" {...bind('email')} />
-          <Field label="Mobile number" type="tel" autoComplete="tel-national" inputMode="tel" help="We’ll check it with an OTP." {...bind('mobile')} />
-          <PasswordField label="Password" autoComplete="new-password" guide {...bind('password')} />
-          <PasswordField label="Confirm password" autoComplete="new-password" {...bind('confirm')} />
-        </>
-      ) : (
-        <>
-          <p className="text-lg">
-            Verify <strong>{v.mobile}</strong>.{' '}
-            <button type="button" className="link min-h-11" onClick={() => setSent(null)}>
-              Change details
-            </button>
-          </p>
-          <OtpInput sent={sent} value={otp} onChange={setOtp} error={errors.otp} onResend={getCode} />
-        </>
-      )}
+      <Field label="Full name" autoComplete="name" {...bind('name')} />
+      {step(1, 'Verify your email', proof.email !== null)}
+      <VerifyContact {...contact('email')} />
+      {step(2, 'Verify your mobile number', proof.mobile !== null)}
+      <VerifyContact {...contact('mobile')} />
+      {step(3, 'Choose a password', checkedPassword(v))}
+      <PasswordField label="Password" autoComplete="new-password" guide {...bind('password')} />
+      <PasswordField label="Confirm password" autoComplete="new-password" {...bind('confirm')} />
       <Problem>{failure}</Problem>
-      <button className="btn btn-primary" disabled={busy}>
-        {!sent ? (busy ? 'Checking…' : 'Get OTP') : busy ? 'Creating your account…' : 'Verify and create account'}
-      </button>
-      <p className="text-center">
-        Already have an account?{' '}
-        <Link href={`/login?next=${encodeURIComponent(next)}`} className="link inline-block min-h-11 content-center">
-          Log in
-        </Link>
-      </p>
+      <div>
+        <button className="btn btn-primary w-full" disabled={busy || Boolean(left)}>
+          {busy ? 'Creating your account…' : 'Create account'}
+        </button>
+        {left && <p className="mt-2 text-center text-sm text-muted">Verify your {left} to create your account.</p>}
+      </div>
+      {!onDone && (
+        <p className="text-center">
+          Already have an account?{' '}
+          <Link href={`/login?next=${encodeURIComponent(next)}`} className="link inline-block min-h-11 content-center">
+            Log in
+          </Link>
+        </p>
+      )}
     </form>
   );
 }
+const checkedPassword = (v: { password: string; confirm: string }) => !passwordError(v.password) && v.password === v.confirm;
 
 export function LoginForm({ next }: { next: string }) {
   const arrive = useArrive(next);

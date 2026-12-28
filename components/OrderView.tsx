@@ -199,7 +199,7 @@ export function OrderView({ order, isNew }: { order: Order; isNew: boolean }) {
             <p className="mt-2 break-words">
               {order.customerName}, {order.mobile}
               <br />
-              {order.addressLine}, {order.addressArea}
+              {[order.addressLine, order.addressArea, order.addressCity].filter(Boolean).join(', ')} {order.addressPincode}
             </p>
             <p className="mt-2 text-muted">
               {order.distanceKm.toLocaleString('en-IN')} km from the restaurant

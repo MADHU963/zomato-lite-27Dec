@@ -3,18 +3,22 @@
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import type { Coupon } from '@/lib/types';
+import { placeName } from '@/lib/places';
 import { rupees } from '@/lib/time';
 import { Bill } from './Bill';
 import { useCart, useQuote } from './Cart';
 import { CouponCard } from './CouponCard';
 import { Dialog } from './Dialog';
+import { ChangeLocation } from './Location';
 import { Message } from './Message';
+import { usePlace } from './place-context';
 import { Photo } from './Photo';
 import { Quantity } from './Quantity';
 import { VegMark } from './Veg';
 
 export function CartView({ coupons }: { coupons: Coupon[] }) {
   const cart = useCart();
+  const { place } = usePlace();
   const { quote, error, loading, retry } = useQuote();
   const [code, setCode] = useState('');
   const [browsing, setBrowsing] = useState(false);
@@ -58,6 +62,12 @@ export function CartView({ coupons }: { coupons: Coupon[] }) {
         <Link href={`/restaurant/${quote.restaurant.id}`} className="link roomy">
           {quote.restaurant.name}
         </Link>
+        {place && (
+          <>
+            {' '}
+            to <strong className="text-ink">{placeName(place)}</strong> <ChangeLocation className="link min-h-11 px-1">Change</ChangeLocation>
+          </>
+        )}
       </p>
       <div className="mt-6 grid items-start gap-6 md:grid-cols-[1fr_18rem] lg:grid-cols-[1fr_23rem]">
         <ul className="panel divide-y divide-line py-1 sm:py-2">
@@ -126,6 +136,14 @@ export function CartView({ coupons }: { coupons: Coupon[] }) {
               <Bill bill={quote} code={quote.coupon?.code} />
             </div>
             <div role="status">{blocked && <p className="mt-4 rounded-xl bg-blue-soft px-4 py-3">{blocked}</p>}</div>
+            {quote.wrongPlace && (
+              <div className="mt-3 grid gap-2">
+                <ChangeLocation className="btn btn-sm btn-outline" />
+                <Link href="/explore" className="btn btn-sm btn-quiet">
+                  Explore nearby restaurants
+                </Link>
+              </div>
+            )}
             {error && (
               <p role="alert" className="mt-4 text-error">
                 {error}{' '}

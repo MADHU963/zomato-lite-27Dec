@@ -2,7 +2,9 @@
 // refreshes the demo restaurants, menus and coupons. It never touches accounts, orders or customers' reviews.
 import { readFile } from 'node:fs/promises';
 import { neon } from '@neondatabase/serverless';
-import { categories, coupons, restaurants, tasteBite } from '../db/demo-data.mjs';
+import { cities, states } from '../db/cities.mjs';
+import * as ludhiana from '../db/demo-data.mjs';
+import * as others from '../db/restaurants.mjs';
 
 if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL in .env first.');
 const sql = neon(process.env.DATABASE_URL);
@@ -15,17 +17,26 @@ for (const file of ['schema.sql', 'seed.sql']) {
 await sql.transaction(statements.map((s) => sql.query(s)));
 
 const SECTIONS = ['Starters', 'Main Course', 'Rice and Biryani', 'Breads', 'Desserts', 'Beverages'];
+const home = (r) => {
+  const place = cities[0].localities.find((l) => l.name === r.area);
+  return { ...r, city: cities[0].id, pincode: place.pincode, radius: r.radius ?? 7, status: 'active' };
+};
+const { categories } = ludhiana;
+const coupons = [...ludhiana.coupons.map((c) => (c.restaurant ? { ...c, city: cities[0].id } : c)), ...others.coupons];
 const all = [
-  { ...tasteBite, name: 'TasteBite', demo: false, logo: '/logos/tastebite.webp', cover: '/images/hero-wraps.jpg' },
-  ...restaurants.map((r) => ({ ...r, demo: true, logo: `/logos/${r.slug}.svg`, cover: `/images/food/cover-${r.slug}.webp` })),
+  { ...home(ludhiana.tasteBite), name: 'TasteBite', demo: false, logo: '/logos/tastebite.webp', cover: '/images/hero-wraps.jpg' },
+  ...ludhiana.restaurants.map((r) => ({ ...home(r), demo: true, logo: `/logos/${r.slug}.svg`, cover: `/images/food/cover-${r.slug}.webp` })),
+  ...others.restaurants.map((r) => ({ ...r, demo: true })),
 ];
+const pincodes = Object.entries(JSON.parse(await readFile(new URL('../db/pincodes.json', import.meta.url), 'utf8')));
+const average = (list, key) => list.reduce((sum, x) => sum + x[key], 0) / list.length;
 
 const dishRows = [];
 const sampleRows = [];
 for (const r of all) {
   const ids = {};
   const list = Array.isArray(r.dishes)
-    ? r.dishes.map(([slug, ...rest], i) => [(ids[slug] = r.id * 100 + i + 1), ...rest, `/images/food/${slug}.webp`])
+    ? r.dishes.map(([slug, ...rest], i) => [(ids[slug] = r.id * 100 + i + 1), ...rest, ...(rest.length < 9 ? [`/images/food/${slug}.webp`] : [])])
     : Object.entries(r.dishes).map(([id, d]) => [(ids[id] = Number(id)), ...d]);
   for (const [id, name, description, price, diet, section, category, options, flags, image] of list) {
     dishRows.push({
@@ -45,6 +56,27 @@ for (const r of all) {
 
 const json = JSON.stringify;
 await sql.transaction([
+  sql.query(`insert into states (code, name) select * from jsonb_to_recordset($1::jsonb) as s(code text, name text) on conflict (code) do update set name = excluded.name`, [json(states.map(([code, name]) => ({ code, name })))]),
+  sql.query(
+    `insert into cities (id, slug, name, state_code, other_names, cravings, lat, lng)
+     select id, slug, name, state, other, array(select jsonb_array_elements_text(cravings)), lat, lng
+     from jsonb_to_recordset($1::jsonb) as c(id int, slug text, name text, state text, other text, cravings jsonb, lat float8, lng float8)
+     on conflict (id) do update set slug = excluded.slug, name = excluded.name, state_code = excluded.state_code, other_names = excluded.other_names,
+       cravings = excluded.cravings, lat = excluded.lat, lng = excluded.lng`,
+    [json(cities.map(({ localities, ...c }) => ({ ...c, lat: average(localities, 'lat'), lng: average(localities, 'lng') })))],
+  ),
+  sql.query(
+    `insert into localities (id, city_id, name, pincode, landmarks, lat, lng)
+     select id, city, name, pincode, landmarks, lat, lng
+     from jsonb_to_recordset($1::jsonb) as l(id int, city int, name text, pincode text, landmarks text, lat float8, lng float8)
+     on conflict (id) do update set name = excluded.name, pincode = excluded.pincode, landmarks = excluded.landmarks, lat = excluded.lat, lng = excluded.lng`,
+    [json(cities.flatMap((c) => c.localities.map((l) => ({ ...l, city: c.id }))))],
+  ),
+  sql.query(
+    `insert into pincodes (code, locality_id, lat, lng) select * from jsonb_to_recordset($1::jsonb) as p(code text, locality int, lat float8, lng float8)
+     on conflict (code) do update set locality_id = excluded.locality_id, lat = excluded.lat, lng = excluded.lng`,
+    [json(pincodes.map(([code, [locality, lat, lng]]) => ({ code, locality, lat, lng })))],
+  ),
   sql.query(
     `insert into food_categories (slug, name, image_url, position)
      select * from jsonb_to_recordset($1::jsonb) as c(slug text, name text, image_url text, position int)
@@ -53,16 +85,23 @@ await sql.transaction([
   ),
   sql.query(
     `insert into restaurants (id, name, cuisine, area, hero_image_url, listed, is_demo, tagline, logo_url, address, veg_type, lat, lng,
-                              opens_at, closes_at, delivery_fee, min_order, prep_minutes, price_for_two, joined_on)
-     select id, name, cuisine, area, cover, true, demo, tagline, logo, address, veg, lat, lng, opens, closes, fee, min, prep, "forTwo", joined
+                              opens_at, closes_at, delivery_fee, min_order, prep_minutes, price_for_two, joined_on, city_id, pincode, operating_status)
+     select id, name, cuisine, area, cover, true, demo, tagline, logo, address, veg, lat, lng, opens, closes, fee, min, prep, "forTwo", joined, city, pincode, status
      from jsonb_to_recordset($1::jsonb) as r(id int, name text, cuisine text, area text, cover text, demo boolean, tagline text, logo text,
-       address text, veg text, lat float8, lng float8, opens time, closes time, fee int, min int, prep int, "forTwo" int, joined date)
+       address text, veg text, lat float8, lng float8, opens time, closes time, fee int, min int, prep int, "forTwo" int, joined date, city int, pincode text, status text)
      on conflict (id) do update set
-       cuisine = excluded.cuisine, area = excluded.area, hero_image_url = excluded.hero_image_url, listed = true, is_demo = excluded.is_demo,
+       name = excluded.name, cuisine = excluded.cuisine, area = excluded.area, hero_image_url = excluded.hero_image_url, listed = true, is_demo = excluded.is_demo,
        tagline = excluded.tagline, logo_url = excluded.logo_url, address = excluded.address, veg_type = excluded.veg_type, lat = excluded.lat,
        lng = excluded.lng, opens_at = excluded.opens_at, closes_at = excluded.closes_at, delivery_fee = excluded.delivery_fee,
-       min_order = excluded.min_order, prep_minutes = excluded.prep_minutes, price_for_two = excluded.price_for_two, joined_on = excluded.joined_on`,
+       min_order = excluded.min_order, prep_minutes = excluded.prep_minutes, price_for_two = excluded.price_for_two, joined_on = excluded.joined_on,
+       city_id = excluded.city_id, pincode = excluded.pincode, operating_status = excluded.operating_status`,
     [json(all.map(({ dishes, reviews, ...r }) => r))],
+  ),
+  sql.query('delete from restaurant_service_areas where restaurant_id = any ($1::int[])', [all.map((r) => r.id)]),
+  sql.query(
+    `insert into restaurant_service_areas (restaurant_id, locality_id, delivery_radius_km)
+     select * from jsonb_to_recordset($1::jsonb) as z(restaurant_id int, locality_id int, delivery_radius_km numeric)`,
+    [json(others.serviceAreas(all))],
   ),
   sql.query(
     `insert into menu_sections (restaurant_id, name, position)
@@ -78,7 +117,7 @@ await sql.transaction([
        category_slug text, options jsonb, is_veg boolean, is_vegan boolean, is_bestseller boolean, is_recommended boolean)
      join menu_sections s on s.restaurant_id = d.restaurant_id and s.name = d.section
      on conflict (id) do update set
-       description = excluded.description, image_url = excluded.image_url, price = excluded.price, category_slug = excluded.category_slug, options = excluded.options,
+       name = excluded.name, description = excluded.description, image_url = excluded.image_url, price = excluded.price, category_slug = excluded.category_slug, options = excluded.options,
        is_veg = excluded.is_veg, is_vegan = excluded.is_vegan, is_bestseller = excluded.is_bestseller, is_recommended = excluded.is_recommended,
        section_id = excluded.section_id`,
     [json(dishRows)],
@@ -101,16 +140,28 @@ await sql.transaction([
     [json(sampleRows)],
   ),
   sql.query(
-    `insert into restaurant_coupons (code, title, kind, value, min_order, max_discount, restaurant_id, first_order_only, weekend_only, terms, starts_at, expires_at)
-     select code, title, kind, value, min, max, restaurant, coalesce(first, false), coalesce(weekend, false), terms,
+    `insert into restaurant_coupons (code, title, kind, value, min_order, max_discount, restaurant_id, first_order_only, weekend_only, terms, city_id, per_customer_limit, starts_at, expires_at)
+     select code, title, kind, value, min, max, restaurant, coalesce(first, false), coalesce(weekend, false), terms, city, "perUser",
             '2026-10-01 00:00+05:30', (until + 1)::timestamp at time zone 'Asia/Kolkata'
-     from jsonb_to_recordset($1::jsonb) as c(code text, title text, kind text, value int, min int, max int, restaurant int, first boolean, weekend boolean, terms text, until date)
+     from jsonb_to_recordset($1::jsonb) as c(code text, title text, kind text, value int, min int, max int, restaurant int, first boolean, weekend boolean, terms text, city int, "perUser" int, until date)
      on conflict (code) do update set title = excluded.title, kind = excluded.kind, value = excluded.value, min_order = excluded.min_order,
        max_discount = excluded.max_discount, restaurant_id = excluded.restaurant_id, first_order_only = excluded.first_order_only,
-       weekend_only = excluded.weekend_only, terms = excluded.terms, expires_at = excluded.expires_at`,
+       weekend_only = excluded.weekend_only, terms = excluded.terms, expires_at = excluded.expires_at,
+       city_id = excluded.city_id, per_customer_limit = excluded.per_customer_limit`,
     [json(coupons)],
   ),
-  sql.query(`select setval(pg_get_serial_sequence('restaurants', 'id'), greatest((select max(id) from restaurants), 1000))`),
-  sql.query(`select setval(pg_get_serial_sequence('dishes', 'id'), greatest((select max(id) from dishes), 100000))`),
+  sql.query(`select setval(pg_get_serial_sequence('restaurants', 'id'), greatest((select max(id) from restaurants), 10000))`),
+  sql.query(`select setval(pg_get_serial_sequence('dishes', 'id'), greatest((select max(id) from dishes), 1000000))`),
+  // Addresses saved before there were cities are all in the first one.
+  sql.query(
+    `update user_addresses a set city_id = l.city_id, locality_id = l.id, pincode = l.pincode
+     from localities l where a.city_id is null and l.id = (
+       select n.id from localities n where n.city_id = $1 order by n.name <> a.area, (n.lat - a.lat) ^ 2 + (n.lng - a.lng) ^ 2 limit 1)`,
+    [cities[0].id],
+  ),
+  sql.query(
+    `update user_addresses set is_default = true where id in (
+       select min(id) from user_addresses group by user_id having not bool_or(is_default))`,
+  ),
 ]);
-console.log(`Database ready: ${all.length} restaurants, ${dishRows.length} dishes, ${sampleRows.length} labelled sample reviews, ${coupons.length} coupons.`);
+console.log(`Database ready: ${cities.length} cities, ${all.length} restaurants, ${dishRows.length} dishes, ${sampleRows.length} labelled sample reviews, ${coupons.length} coupons.`);

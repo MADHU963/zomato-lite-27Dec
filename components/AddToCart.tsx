@@ -14,7 +14,7 @@ type Chosen = Record<string, string[]>;
 const defaults = (dish: Dish): Chosen => Object.fromEntries(dish.options.filter((g) => g.type === 'single').map((g) => [g.id, [g.choices[0]!.id]]));
 
 /** Adds straight away, or opens the choices for dishes that have some. */
-export function AddToCart({ dish, shop, open }: { dish: Dish; shop: { id: number; name: string }; open: boolean }) {
+export function AddToCart({ dish, shop, open, closedLabel = 'Closed' }: { dish: Dish; shop: { id: number; name: string }; open: boolean; closedLabel?: string }) {
   const cart = useCart();
   const id = useId();
   const [picking, setPicking] = useState(false);
@@ -36,8 +36,8 @@ export function AddToCart({ dish, shop, open }: { dish: Dish; shop: { id: number
       {inCart > 0 ? (
         <Quantity value={inCart} label={dish.name} onLess={() => cart.removeOne(dish.id)} onMore={start} />
       ) : (
-        <button type="button" onClick={start} disabled={!open} className="btn btn-sm btn-outline min-w-24 shadow-soft" aria-label={open ? `Add ${dish.name}` : `${dish.name}: restaurant is closed`}>
-          {open ? 'Add' : 'Closed'}
+        <button type="button" onClick={start} disabled={!open} className="btn btn-sm btn-outline min-w-24 shadow-soft" aria-label={open ? `Add ${dish.name}` : `${dish.name}: ${closedLabel.toLowerCase()}`}>
+          {open ? 'Add' : closedLabel}
         </button>
       )}
       <Dialog

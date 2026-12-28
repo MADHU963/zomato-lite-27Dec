@@ -5,7 +5,7 @@ import { AddressBook, DetailsForm, LogoutButton, PasswordForm, PaymentPreference
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { listAddresses } from '@/lib/addresses';
 import { requireUser } from '@/lib/auth';
-import { getCatalog } from '@/lib/catalog';
+import { getCards } from '@/lib/catalog';
 import { db } from '@/lib/db';
 import { STATUS } from '@/lib/order-text';
 import { listOrders } from '@/lib/orders';
@@ -27,13 +27,13 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 export default async function ProfilePage() {
   const user = await requireUser('/profile');
-  const [addresses, orders, favourites, { restaurants }] = await Promise.all([
+  const [addresses, orders, favourites, place] = await Promise.all([
     listAddresses(user.id),
     listOrders(user.id),
     db().query('select restaurant_id as id from user_favourites where user_id = $1 order by created_at desc', [user.id]),
-    getPlace().then(getCatalog),
+    getPlace(),
   ]);
-  const saved = favourites.flatMap((f) => restaurants.find((r) => r.id === f.id) ?? []);
+  const saved = await getCards(favourites.map((f) => f.id), place);
   const news = orders
     .flatMap((o) => o.events.map((e) => ({ ...e, order: o })))
     .sort((a, b) => b.at.localeCompare(a.at))

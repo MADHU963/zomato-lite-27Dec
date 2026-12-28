@@ -1,5 +1,5 @@
 import { cleanContact, passwordError } from '@/lib/account';
-import { hashPassword, startSession, useOtp } from '@/lib/auth';
+import { hashPassword, markVerified, startSession, useOtp } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { fail, guardJson, overLimit, tooMany } from '@/lib/http';
 
@@ -17,6 +17,7 @@ export const POST = (request: Request) =>
     const [user] = await db().query('update users set password_hash = $2 where mobile = $1 or lower(email) = $1 returning id', [contact, await hashPassword(b.password as string)]);
     if (!user) return fail(400, 'That OTP isn’t right. Check it and try again.');
     await db().query('delete from sessions where user_id = $1', [user.id]);
+    await markVerified(user.id, contact);
     await startSession(user.id);
     return Response.json({ success: true });
   });

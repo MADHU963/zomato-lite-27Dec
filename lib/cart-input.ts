@@ -9,6 +9,6 @@ export async function cartFrom(b: Record<string, unknown>, user: User | null) {
   if (!items || !Number.isInteger(b.restaurantId)) return null;
   const address = user && Number.isInteger(b.addressId) ? await getAddress(user.id, b.addressId as number) : null;
   const couponCode = typeof b.couponCode === 'string' && b.couponCode.trim() ? b.couponCode.trim().toUpperCase().slice(0, 30) : null;
-  const cart = await priceCart({ restaurantId: b.restaurantId as number, items, couponCode, place: address ?? (await getPlace()), userId: user?.id ?? null });
+  const cart = await priceCart({ restaurantId: b.restaurantId as number, items, couponCode, place: address?.place ?? (await getPlace()), userId: user?.id ?? null });
   return cart && { cart, address };
 }

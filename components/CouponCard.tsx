@@ -16,7 +16,9 @@ export function CouponCard({ coupon: c, onApplied }: { coupon: Coupon; onApplied
     c.firstOrderOnly && 'First order only',
     c.weekendOnly && 'Saturday and Sunday only',
     c.restaurantName ? `Only at ${c.restaurantName}` : 'Every restaurant',
-    `Ends ${dateOnly.format(new Date(new Date(c.expiresAt).getTime() - 1000))}`,
+    c.cityName && `Only in ${c.cityName}`,
+    c.customerLimit && `Up to ${c.customerLimit} ${c.customerLimit === 1 ? 'use' : 'uses'} for each customer`,
+    `Valid until ${dateOnly.format(new Date(new Date(c.expiresAt).getTime() - 1000))}`,
   ].filter(Boolean);
 
   async function copy() {

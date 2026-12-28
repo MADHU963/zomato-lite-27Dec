@@ -7,7 +7,7 @@ import { StarShape } from './Stars';
 import { VegMark } from './Veg';
 
 /** `row` lays the tile on its side on phones, so long menus stay short. `showShop` names and links the restaurant, for lists that mix several. */
-export function DishTile({ dish, shop, open, showShop, row }: { dish: Dish; shop: { id: number; name: string }; open: boolean; showShop?: boolean; row?: boolean }) {
+export function DishTile({ dish, shop, open, closedLabel, showShop, row }: { dish: Dish; shop: { id: number; name: string }; open: boolean; closedLabel?: string; showShop?: boolean; row?: boolean }) {
   return (
     <article className={`group flex h-full flex-col overflow-hidden rounded-2xl bg-card shadow-soft transition-shadow duration-200 hover:shadow-lift ${row ? 'max-sm:grid max-sm:grid-cols-[8rem_1fr]' : ''}`}>
       <div className={`relative overflow-hidden ${row ? 'max-sm:min-h-36 sm:aspect-[4/3]' : 'aspect-[4/3]'}`}>
@@ -36,7 +36,7 @@ export function DishTile({ dish, shop, open, showShop, row }: { dish: Dish; shop
         {dish.price !== null && (
           <div className="mt-auto flex items-center justify-between gap-2 pt-4">
             <span className="text-lg font-semibold">{rupees(dish.price)}</span>
-            <AddToCart dish={dish} shop={shop} open={open} />
+            <AddToCart dish={dish} shop={shop} open={open} closedLabel={closedLabel} />
           </div>
         )}
       </div>

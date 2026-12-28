@@ -11,7 +11,7 @@ const ORDERS = `
           from order_items i join dishes d on d.id = i.dish_id where i.order_id = o.id) as items,
          o.subtotal, o.delivery_fee as "deliveryFee", o.platform_fee as "platformFee", o.taxes, o.discount, o.total, o.coupon_code as "couponCode",
          o.payment_method as "paymentMethod", o.payment_status as "paymentStatus", o.customer_name as "customerName", o.mobile,
-         o.address_label as "addressLabel", o.address_line as "addressLine", o.address_area as "addressArea", o.distance_km as "distanceKm",
+         o.address_label as "addressLabel", o.address_line as "addressLine", o.address_area as "addressArea", o.address_city as "addressCity", o.address_pincode as "addressPincode", o.distance_km as "distanceKm",
          o.instructions, o.contactless, o.eta_minutes as "etaMinutes",
          ${iso('o.created_at')} as "createdAt", ${iso('o.placed_at')} as "placedAt", ${iso('o.delivered_at')} as "deliveredAt",
          coalesce((select json_agg(json_build_object('status', e.status, 'at', ${iso('e.created_at')}) order by e.created_at)
@@ -52,7 +52,9 @@ export async function createOrder(input: {
   const { cart, address } = input;
   const cod = input.method === 'cod';
   try {
-    const [, rows] = await sql.transaction([
+    const [, , rows] = await sql.transaction([
+      // One checkout at a time per customer, so two at once can't both take the last use of a coupon.
+      sql.query(`select pg_advisory_xact_lock(hashtext('checkout'), $1)`, [input.user.id]),
       // Checkouts the customer walked away from before paying.
       sql.query(`update orders set status = 'cancelled', payment_status = 'cancelled' where user_id = $1 and status = 'payment_pending'`, [input.user.id]),
       sql.query(
@@ -60,10 +62,12 @@ export async function createOrder(input: {
          saved as (
            insert into orders (id, number, client_key, user_id, restaurant_id, status, payment_method, payment_status, subtotal, delivery_fee, platform_fee, taxes,
                                discount, total, coupon_code, first_order_offer, customer_name, mobile, address_label, address_line, address_area, distance_km,
-                               instructions, contactless, eta_minutes, placed_at)
+                               instructions, contactless, eta_minutes, placed_at, address_city, address_pincode)
            select id, 'BB-' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY') || '-' || lpad(id::text, 6, '0'), $1::uuid, $2, $3, $4, $5, 'pending', $6, $7, $8, $9,
-                  $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, case when $4 = 'placed' then now() end
-           from new returning id, number
+                  $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, case when $4 = 'placed' then now() end, $25, $26
+           from new
+           where $27::int is null or (select count(*) from orders where user_id = $2 and coupon_code = $12 and status <> 'cancelled') < $27
+           returning id, number
          ), items as (
            insert into order_items (order_id, dish_id, name, is_veg, quantity, unit_price, options, option_labels)
            select saved.id, i.dish_id, i.name, i.is_veg, i.quantity, i.unit_price, i.options, array(select jsonb_array_elements_text(i.labels))
@@ -76,13 +80,14 @@ export async function createOrder(input: {
          select number from saved`,
         [
           input.clientKey, input.user.id, cart.restaurant.id, cod ? 'placed' : 'payment_pending', input.method, cart.subtotal, cart.deliveryFee, cart.platformFee, cart.taxes,
-          cart.discount, cart.total, cart.coupon?.applied ? cart.coupon.code : null, cart.firstOrderOffer, input.customerName, input.mobile, address.label, address.line,
-          address.area, cart.distanceKm, input.instructions, input.contactless, cart.etaMinutes,
+          cart.discount, cart.total, cart.coupon?.applied ? cart.coupon.code : null, cart.firstOrderOffer, input.customerName, input.mobile, address.label,
+          [address.line, address.building, address.landmark && `near ${address.landmark}`].filter(Boolean).join(', '), address.place.locality, cart.distanceKm, input.instructions, input.contactless, cart.etaMinutes,
           JSON.stringify(cart.priced.map((l) => ({ dish_id: l.dishId, name: l.name, is_veg: l.isVeg, quantity: l.quantity, unit_price: l.basePrice + l.optionsPrice, options: l.options, labels: l.optionLabels }))),
-          randomUUID(),
+          randomUUID(), address.place.city, address.place.pincode, cart.couponLimit,
         ],
       ),
     ]);
+    if (!rows!.length) return { error: 'You’ve already used that coupon as many times as it allows.' };
     return { number: rows![0]!.number };
   } catch (error) {
     if (isUniqueViolation(error, 'orders_first_offer')) return { error: 'You have already used a first-order offer.' };

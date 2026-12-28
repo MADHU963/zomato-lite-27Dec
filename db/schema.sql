@@ -308,3 +308,117 @@ alter table review_dish_ratings
   add column if not exists freshness smallint check (freshness between 1 and 5),
   add column if not exists portion smallint check (portion between 1 and 5),
   add column if not exists packaging smallint check (packaging between 1 and 5);
+
+-- ---------------------------------------------------------------------------
+-- Cities, localities and delivery areas. Everything below only adds to the tables above.
+-- ---------------------------------------------------------------------------
+
+create table if not exists states (
+  code text primary key,
+  name text not null unique
+);
+
+create table if not exists cities (
+  id integer primary key,
+  slug text not null unique,
+  name text not null unique,
+  state_code text not null references states (code),
+  -- Former names and spellings people still search for, e.g. 'Bombay'.
+  other_names text not null default '',
+  -- Dishes the city is known for, used as shortcuts on its home page.
+  cravings text[] not null default '{}',
+  lat double precision not null,
+  lng double precision not null,
+  is_supported boolean not null default true
+);
+
+create index if not exists cities_state on cities (state_code);
+
+create table if not exists localities (
+  id integer primary key,
+  city_id integer not null references cities (id),
+  name text not null,
+  pincode text not null check (pincode ~ '^[1-9][0-9]{5}$'),
+  landmarks text not null default '',
+  -- Approximate centre, used for estimates.
+  lat double precision not null,
+  lng double precision not null,
+  unique (city_id, name),
+  unique (id, city_id)
+);
+
+create index if not exists localities_pincode on localities (pincode);
+
+-- Every PIN code within reach, with the locality it is closest to.
+create table if not exists pincodes (
+  code text primary key check (code ~ '^[1-9][0-9]{5}$'),
+  locality_id integer not null references localities (id),
+  lat double precision not null,
+  lng double precision not null
+);
+
+-- Each row is one outlet: a chain has a row, menu, hours and delivery area for every branch.
+alter table restaurants
+  add column if not exists city_id integer references cities (id),
+  add column if not exists pincode text,
+  add column if not exists operating_status text not null default 'active' check (operating_status in ('active', 'closed_temporarily', 'unavailable'));
+
+create index if not exists restaurants_city on restaurants (city_id) where listed;
+
+-- A restaurant delivers to an address that any one of its active areas covers.
+create table if not exists restaurant_service_areas (
+  id integer generated always as identity primary key,
+  restaurant_id integer not null references restaurants (id) on delete cascade,
+  -- Exactly one of these three.
+  locality_id integer references localities (id),
+  pincode text,
+  delivery_radius_km numeric(4, 1) check (delivery_radius_km > 0),
+  is_active boolean not null default true,
+  check (num_nonnulls(locality_id, pincode, delivery_radius_km) = 1),
+  unique nulls not distinct (restaurant_id, locality_id, pincode, delivery_radius_km)
+);
+
+create index if not exists restaurant_service_areas_locality on restaurant_service_areas (locality_id);
+
+alter table restaurant_coupons
+  -- Null means every city.
+  add column if not exists city_id integer references cities (id),
+  -- Null means no limit.
+  add column if not exists per_customer_limit integer check (per_customer_limit > 0);
+
+create index if not exists restaurant_coupons_city on restaurant_coupons (city_id);
+create index if not exists orders_coupon on orders (user_id, coupon_code) where coupon_code is not null;
+
+alter table orders
+  add column if not exists address_city text,
+  add column if not exists address_pincode text;
+
+alter table user_addresses
+  drop constraint if exists user_addresses_label_check,
+  add constraint user_addresses_label_check check (char_length(label) between 1 and 30),
+  add column if not exists city_id integer,
+  add column if not exists locality_id integer,
+  add column if not exists pincode text,
+  add column if not exists building text not null default '',
+  add column if not exists landmark text not null default '',
+  add column if not exists contact text check (contact ~ '^[6-9][0-9]{9}$'),
+  add column if not exists is_default boolean not null default false,
+  -- The locality has to be in the address's own city.
+  drop constraint if exists user_addresses_locality_fkey,
+  add constraint user_addresses_locality_fkey foreign key (locality_id, city_id) references localities (id, city_id);
+
+create unique index if not exists user_addresses_default on user_addresses (user_id) where is_default;
+
+alter table users
+  add column if not exists email_verified_at timestamptz,
+  -- Where they last chose to have food delivered. Coordinates only when they shared or typed something more exact.
+  add column if not exists place_locality_id integer references localities (id) on delete set null,
+  add column if not exists place_lat double precision,
+  add column if not exists place_lng double precision;
+
+alter table otp_codes
+  drop constraint if exists otp_codes_purpose_check,
+  add constraint otp_codes_purpose_check check (purpose in ('register', 'login', 'reset', 'contact')),
+  -- Set once the right code is entered. The proof lets the next step show that, once, without the code.
+  add column if not exists verified_at timestamptz,
+  add column if not exists proof_hash text;

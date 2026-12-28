@@ -12,7 +12,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   const to = safeNext(typeof next === 'string' ? next : null);
   if (await getUser()) redirect(to);
   return (
-    <AuthShell title="Create your account" intro="It takes about a minute.">
+    <AuthShell title="Create your account" intro="We’ll check your email and mobile number with a one-time password (OTP).">
       <RegisterForm next={to} />
     </AuthShell>
   );

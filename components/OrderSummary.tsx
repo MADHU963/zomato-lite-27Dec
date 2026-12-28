@@ -12,7 +12,8 @@ export function OrderSummary({ quote, error, loading, children }: { quote: Quote
       {quote ? (
         <>
           <p className="mb-3 text-muted">
-            {quote.restaurant.name} • about {quote.etaMinutes} min
+            {quote.restaurant.name}
+            {quote.etaMinutes !== null && ` • about ${quote.etaMinutes} min, ${quote.distanceKm!.toLocaleString('en-IN')} km (estimated)`}
           </p>
           <ul className="mb-3 grid gap-2 border-b border-line pb-3">
             {quote.lines.map((l) => (

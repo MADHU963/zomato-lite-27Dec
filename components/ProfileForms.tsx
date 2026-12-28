@@ -4,70 +4,146 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { send } from '@/lib/client';
 import type { Address, PaymentMethod, User } from '@/lib/types';
-import { AddressForm } from './AddressForm';
+import { AddressForm, AddressText } from './AddressForm';
 import { useCart } from './Cart';
 import { Field, PasswordField } from './Field';
+import { Icon } from './Icon';
 import { PaymentChoice } from './PaymentChoice';
+import { usePlace } from './place-context';
+import { VerifyContact } from './VerifyContact';
 
 export function DetailsForm({ user }: { user: User }) {
   const router = useRouter();
   const { toast } = useCart();
   const [name, setName] = useState(user.name);
-  const [email, setEmail] = useState(user.email ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   async function save(event: FormEvent) {
     event.preventDefault();
-    const result = await send('/api/me', { name, email }, 'PATCH');
+    const result = await send('/api/me', { name }, 'PATCH');
     setErrors(result.ok ? {} : result.fields);
     toast(result.ok ? 'Details saved' : result.error);
     if (result.ok) router.refresh();
   }
   return (
-    <form onSubmit={save} noValidate className="grid gap-4">
-      <Field label="Full name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" error={errors.name} />
-      <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" error={errors.email} />
-      <p>
-        <span className="block font-medium">Mobile number</span>
-        {user.mobile ? <>{user.mobile} <span className="text-muted">(checked with a test OTP)</span></> : <span className="text-muted">Not added. You can give a number for each delivery at checkout.</span>}
-      </p>
-      <button className="btn btn-sm btn-primary justify-self-start">Save details</button>
-    </form>
+    <div className="grid gap-5">
+      <form onSubmit={save} noValidate className="grid gap-4">
+        <Field label="Full name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" error={errors.name} />
+        <button className="btn btn-sm btn-primary justify-self-start">Save name</button>
+      </form>
+      <Contact kind="email" value={user.email} verified={user.emailVerified} />
+      <Contact kind="mobile" value={user.mobile} verified={user.mobileVerified} />
+    </div>
+  );
+}
+
+/** Shows an email or mobile number and whether it is verified. A new one is only saved once its OTP has been entered. */
+function Contact({ kind, value, verified }: { kind: 'email' | 'mobile'; value: string | null; verified: boolean }) {
+  const router = useRouter();
+  const { toast } = useCart();
+  const [draft, setDraft] = useState<string | null>(null);
+  const label = kind === 'email' ? 'Email' : 'Mobile number';
+  return (
+    <div className="border-t border-line pt-4">
+      {draft === null ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <p className="min-w-0">
+            <span className="block font-medium">{label}</span>
+            {value && <span className="block break-words">{kind === 'mobile' ? `+91 ${value}` : value}</span>}
+            {value && verified ? (
+              <span className="flex items-center gap-1 text-sm font-semibold text-veg">
+                <Icon name="check" className="size-4" />
+                {label} verified
+              </span>
+            ) : (
+              <span className="block text-sm font-semibold text-error">{value ? 'Not verified yet' : 'Not added yet'}</span>
+            )}
+          </p>
+          <button type="button" className={value && !verified ? 'btn btn-sm btn-primary' : 'link min-h-11'} onClick={() => setDraft(verified ? '' : (value ?? ''))} aria-label={`${!value ? 'Add' : verified ? 'Change' : 'Verify'} ${label.toLowerCase()}`}>
+            {!value ? 'Add' : verified ? 'Change' : 'Verify now'}
+          </button>
+        </div>
+      ) : (
+        <div className="grid gap-2">
+          <VerifyContact
+            kind={kind}
+            purpose="contact"
+            value={draft}
+            onChange={setDraft}
+            verified={false}
+            onVerified={() => {
+              setDraft(null);
+              toast(`${label} verified`);
+              router.refresh();
+            }}
+          />
+          <button type="button" className="link min-h-11 justify-self-start" onClick={() => setDraft(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
 export function AddressBook({ saved }: { saved: Address[] }) {
   const { toast } = useCart();
+  const { place, choose } = usePlace();
   const [list, setList] = useState(saved);
   const [editing, setEditing] = useState<Address | 'new' | null>(null);
-  async function remove(a: Address) {
-    const result = await send(`/api/addresses/${a.id}`, undefined, 'DELETE');
-    if (!result.ok) return toast(result.error);
-    setList(list.filter((x) => x.id !== a.id));
-    toast(`${a.label} address removed`);
-  }
-  const done = (next: Address) => {
-    setList(editing === 'new' ? [next, ...list] : list.map((x) => (x.id === next.id ? next : x)));
+  /** The default can move when one is saved or removed, so read the list again. */
+  async function reload(message: string) {
+    const fresh = await fetch('/api/addresses').then((r) => (r.ok ? r.json() : null), () => null);
+    if (fresh) setList(fresh);
     setEditing(null);
-    toast('Address saved');
-  };
+    toast(message);
+  }
+  async function change(a: Address, method: 'DELETE' | 'PATCH', message: string) {
+    const result = await send(`/api/addresses/${a.id}`, undefined, method);
+    if (!result.ok) return toast(result.error);
+    await reload(message);
+  }
   return (
     <div className="grid gap-3">
       {!list.length && editing !== 'new' && <p className="text-muted">No saved addresses yet.</p>}
       {list.map((a) =>
         editing !== 'new' && editing?.id === a.id ? (
-          <AddressForm key={a.id} address={a} onSaved={done} onCancel={() => setEditing(null)} />
+          <AddressForm key={a.id} address={a} onSaved={() => reload('Address saved')} onCancel={() => setEditing(null)} />
         ) : (
-          <div key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 rounded-xl border border-line px-4 py-3">
-            <p className="min-w-0 break-words">
-              <strong>{a.label}</strong>
-              <br />
-              {a.line}, {a.area}
+          <div key={a.id} className="rounded-xl border border-line px-4 py-3" data-testid="address">
+            <p className="flex flex-wrap items-center gap-2">
+              <strong>
+                {a.label} – {a.place.city}
+              </strong>
+              {a.isDefault && <span className="rounded-md bg-blue-soft px-2 py-0.5 text-xs font-semibold text-blue">Default</span>}
+              {place?.localityId === a.place.localityId && <span className="rounded-md bg-veg-soft px-2 py-0.5 text-xs font-semibold text-veg">Delivering here</span>}
             </p>
-            <div className="flex gap-4">
+            <p className="mt-1 break-words">
+              <AddressText a={a} />
+              {a.contact && <span className="block text-muted">Contact: {a.contact}</span>}
+            </p>
+            <div className="flex flex-wrap gap-x-5">
+              {place?.localityId !== a.place.localityId && (
+                <button
+                  type="button"
+                  className="link min-h-11"
+                  aria-label={`Deliver to ${a.label}`}
+                  onClick={async () => {
+                    const problem = await choose({ addressId: a.id });
+                    if (problem) toast(problem);
+                  }}
+                >
+                  Deliver here
+                </button>
+              )}
+              {!a.isDefault && (
+                <button type="button" className="link min-h-11" aria-label={`Make ${a.label} the default`} onClick={() => change(a, 'PATCH', `${a.label} is now your default address`)}>
+                  Make default
+                </button>
+              )}
               <button type="button" className="link min-h-11" onClick={() => setEditing(a)} aria-label={`Edit ${a.label} address`}>
                 Edit
               </button>
-              <button type="button" className="link min-h-11" onClick={() => remove(a)} aria-label={`Remove ${a.label} address`}>
+              <button type="button" className="link min-h-11" onClick={() => change(a, 'DELETE', `${a.label} address removed`)} aria-label={`Remove ${a.label} address`}>
                 Remove
               </button>
             </div>
@@ -75,7 +151,7 @@ export function AddressBook({ saved }: { saved: Address[] }) {
         ),
       )}
       {editing === 'new' ? (
-        <AddressForm onSaved={done} onCancel={() => setEditing(null)} />
+        <AddressForm near={place} onSaved={() => reload('Address saved')} onCancel={() => setEditing(null)} />
       ) : (
         <button type="button" className="btn btn-sm btn-outline justify-self-start" onClick={() => setEditing('new')}>
           Add an address

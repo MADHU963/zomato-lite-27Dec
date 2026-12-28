@@ -8,10 +8,12 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
   label: ReactNode;
   error?: string;
   help?: ReactNode;
+  /** Text before the value, such as a country code. */
+  start?: string;
   end?: ReactNode;
 }
 
-export function Field({ label, error, help, end, className = '', ...input }: Props) {
+export function Field({ label, error, help, start, end, className = '', ...input }: Props) {
   const id = useId();
   return (
     <div>
@@ -19,7 +21,8 @@ export function Field({ label, error, help, end, className = '', ...input }: Pro
         {label}
       </label>
       <div className="relative">
-        <input id={id} className={`field ${end ? 'pr-20' : ''} ${className}`} aria-invalid={error ? true : undefined} aria-describedby={`${id}-help`} {...input} />
+        {start && <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-lg text-muted">{start}</span>}
+        <input id={id} className={`field ${end ? 'pr-20' : ''} ${start ? 'pl-14' : ''} ${className}`} aria-invalid={error ? true : undefined} aria-describedby={`${id}-help`} {...input} />
         {end}
       </div>
       <div id={`${id}-help`} className="text-sm" aria-live="polite">
@@ -41,7 +44,7 @@ export function PasswordField({ guide, ...props }: Omit<Props, 'end' | 'type' | 
         type={shown ? 'text' : 'password'}
         autoCapitalize="none"
         spellCheck={false}
-        help={guide && 'Use 8+ characters with A–Z, a–z, 0–9 and a symbol (e.g. @ or #).'}
+        help={guide && 'Use 8+ characters with uppercase, lowercase, a number and a symbol.'}
         end={
           <button type="button" onClick={() => setShown(!shown)} aria-label={shown ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-2 my-auto h-11 rounded-lg px-3 font-semibold text-brand">
             {shown ? 'Hide' : 'Show'}

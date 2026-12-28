@@ -5,6 +5,7 @@ import { send } from '@/lib/client';
 import type { CartItem, Quote } from '@/lib/types';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
+import { usePlace } from './place-context';
 
 interface CartState {
   restaurantId: number | null;
@@ -162,8 +163,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Keeps the server's price for the current cart up to date. */
-/** Bump `version` to price again after something the cart can't see has changed. */
+/** Keeps the server's price for the current cart up to date, including when the delivery location changes. Bump `version` to price again after something the cart can't see has changed. */
 export function useQuote(addressId?: number | null, version = 0) {
   const cart = useCart();
   const [state, setState] = useState<{ quote: Quote | null; error: string | null; loading: boolean }>({ quote: null, error: null, loading: true });
@@ -171,6 +171,8 @@ export function useQuote(addressId?: number | null, version = 0) {
   const [attempt, setAttempt] = useState(0);
   const { ready, items, restaurantId, coupon } = cart;
   const { drop, toast } = cart;
+  const { place } = usePlace();
+  const where = place && `${place.localityId} ${place.lat} ${place.lng}`;
 
   useEffect(() => {
     if (!ready) return;
@@ -188,7 +190,7 @@ export function useQuote(addressId?: number | null, version = 0) {
       }
     }, 150);
     return () => clearTimeout(timer);
-  }, [ready, items, restaurantId, coupon, addressId, version, attempt, drop, toast]);
+  }, [ready, items, restaurantId, coupon, addressId, where, version, attempt, drop, toast]);
 
   return { ...state, retry: () => setAttempt((n) => n + 1) };
 }

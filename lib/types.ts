@@ -77,6 +77,9 @@ export interface RestaurantPage {
   sampleReviews: number;
 }
 
+/** `closed` means outside its hours. `outside` means it doesn't deliver to the chosen location. */
+export type RestaurantStatus = 'open' | 'closed' | 'closed_temporarily' | 'unavailable' | 'outside';
+
 /** A restaurant as listed, relative to the customer's chosen location. */
 export interface RestaurantCard {
   id: number;
@@ -91,16 +94,20 @@ export interface RestaurantCard {
   isDemo: boolean;
   averageRating: number | null;
   totalReviews: number;
-  distanceKm: number;
-  /** Outside the area this restaurant delivers to. */
-  tooFar: boolean;
+  cityId: number;
+  cityName: string;
+  /** Straight-line estimate from sample coordinates. Null until the customer has chosen a location. */
+  distanceKm: number | null;
+  status: RestaurantStatus;
   etaMin: number;
   etaMax: number;
   deliveryFee: number;
   minOrder: number;
   priceForTwo: number | null;
+  /** Status is `open`: it delivers here and is taking orders now. */
   isOpen: boolean;
   hours: string;
+  opensAt: string;
   offer: { code: string; title: string } | null;
   categories: string[];
   orders: number;
@@ -114,11 +121,38 @@ export interface DishHit extends Dish {
   orders: number;
 }
 
-export interface Place {
+export interface Locality {
+  id: number;
+  name: string;
+  pincode: string;
+  landmarks: string;
   lat: number;
   lng: number;
-  label: string;
-  source: 'demo' | 'device';
+}
+
+export interface City {
+  id: number;
+  slug: string;
+  name: string;
+  state: string;
+  otherNames: string;
+  cravings: string[];
+  restaurants: number;
+  localities: Locality[];
+}
+
+/** Somewhere food can be delivered: always a locality, never just a city. */
+export interface Place {
+  cityId: number;
+  city: string;
+  state: string;
+  localityId: number;
+  locality: string;
+  pincode: string;
+  lat: number;
+  lng: number;
+  /** The coordinates are the customer's own, or their PIN code's, instead of the middle of the locality. */
+  exact: boolean;
 }
 
 export interface Coupon {
@@ -130,6 +164,11 @@ export interface Coupon {
   maxDiscount: number | null;
   restaurantId: number | null;
   restaurantName: string | null;
+  /** Null when it works in every city. */
+  cityId: number | null;
+  cityName: string | null;
+  /** How many times one customer can use it. Null for no limit. */
+  customerLimit: number | null;
   firstOrderOnly: boolean;
   weekendOnly: boolean;
   terms: string;
@@ -171,10 +210,13 @@ export interface Quote {
   discount: number;
   total: number;
   coupon: { code: string; applied: boolean; message: string } | null;
-  distanceKm: number;
-  etaMinutes: number;
+  /** Both null when no location is chosen, or the restaurant doesn't deliver to it. */
+  distanceKm: number | null;
+  etaMinutes: number | null;
   /** Why this cart cannot be ordered right now. */
   problem: string | null;
+  /** The problem is where it is going, so choosing another location or restaurant is what helps. */
+  wrongPlace: boolean;
 }
 
 export const ORDER_STEPS = ['placed', 'accepted', 'preparing', 'ready', 'picked_up', 'out_for_delivery', 'delivered'] as const;
@@ -221,6 +263,8 @@ export interface Order {
   addressLabel: string;
   addressLine: string;
   addressArea: string;
+  addressCity: string | null;
+  addressPincode: string | null;
   distanceKm: number;
   instructions: string | null;
   contactless: boolean;
@@ -234,12 +278,14 @@ export interface Order {
 
 export interface Address {
   id: number;
-  label: 'Home' | 'Work' | 'Other';
+  /** Home, Work, Other, or a name of their own such as "Parents' home". */
+  label: string;
   line: string;
-  area: string;
-  lat: number;
-  lng: number;
-  source: 'demo' | 'device';
+  building: string;
+  landmark: string;
+  contact: string | null;
+  isDefault: boolean;
+  place: Place;
 }
 
 export interface User {
@@ -248,6 +294,8 @@ export interface User {
   /** Null when they joined at checkout with the other one. */
   email: string | null;
   mobile: string | null;
+  emailVerified: boolean;
+  mobileVerified: boolean;
   hasPassword: boolean;
   preferredPayment: PaymentMethod | null;
 }

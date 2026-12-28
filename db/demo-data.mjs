@@ -1,20 +1,21 @@
-// Demo catalogue for BiteBee. Every restaurant except TasteBite is fictional, and the app labels it so.
+// The first city, Ludhiana: TasteBite and twelve demo restaurants, plus offers that work in every city. The other cities are in db/restaurants.mjs.
+// Every restaurant except TasteBite is fictional, and the app labels it so.
 // Coordinates are approximate points in Ludhiana, chosen for the demo. Prices are whole rupees.
 
 const single = (id, name, choices) => ({ id, name, type: 'single', choices: choices.map(([cid, label, price = 0]) => ({ id: cid, name: label, price })) });
 const multi = (id, name, choices) => ({ ...single(id, name, choices), type: 'multi' });
-const SPICE = single('spice', 'Spice level', [['mild', 'Mild'], ['medium', 'Medium'], ['hot', 'Hot']]);
+export const SPICE = single('spice', 'Spice level', [['mild', 'Mild'], ['medium', 'Medium'], ['hot', 'Hot']]);
 const SIZE = single('size', 'Size', [['small', 'Small'], ['regular', 'Regular', 80], ['large', 'Large', 180]]);
-const PORTION = single('portion', 'Portion', [['regular', 'Regular'], ['large', 'Large', 90]]);
-const CUP = single('cup', 'Size', [['regular', 'Regular'], ['large', 'Large', 40]]);
-const PIZZA = [SIZE, multi('extras', 'Add toppings', [['cheese', 'Extra cheese', 50], ['olives', 'Olives', 30], ['jalapeno', 'Jalapeños', 30], ['mushroom', 'Mushrooms', 40]])];
-const BURGER = [multi('extras', 'Add-ons', [['cheese', 'Extra cheese', 25], ['fries', 'Side of fries', 69]])];
-const CURRY = [SPICE, multi('extras', 'Add-ons', [['naan', 'Butter naan', 45], ['rice', 'Steamed rice', 79]])];
-const BIRYANI = [PORTION, SPICE, multi('extras', 'Add-ons', [['raita', 'Boondi raita', 39], ['salan', 'Mirchi salan', 35]])];
-const TACO = [SPICE, multi('extras', 'Add-ons', [['cheese', 'Extra cheese', 30], ['guac', 'Guacamole', 49]])];
-const BOWL = [multi('extras', 'Add-ons', [['seeds', 'Toasted seeds', 25], ['avocado', 'Extra avocado', 69], ['hummus', 'Hummus', 49]])];
-const PASTA = [PORTION, multi('extras', 'Add-ons', [['cheese', 'Extra cheese', 40], ['garlic', 'Garlic bread', 69]])];
-const CAKE = [single('weight', 'Weight', [['half', '500 g'], ['one', '1 kg', 450]])];
+export const PORTION = single('portion', 'Portion', [['regular', 'Regular'], ['large', 'Large', 90]]);
+export const CUP = single('cup', 'Size', [['regular', 'Regular'], ['large', 'Large', 40]]);
+export const PIZZA = [SIZE, multi('extras', 'Add toppings', [['cheese', 'Extra cheese', 50], ['olives', 'Olives', 30], ['jalapeno', 'Jalapeños', 30], ['mushroom', 'Mushrooms', 40]])];
+export const BURGER = [multi('extras', 'Add-ons', [['cheese', 'Extra cheese', 25], ['fries', 'Side of fries', 69]])];
+export const CURRY = [SPICE, multi('extras', 'Add-ons', [['naan', 'Butter naan', 45], ['rice', 'Steamed rice', 79]])];
+export const BIRYANI = [PORTION, SPICE, multi('extras', 'Add-ons', [['raita', 'Boondi raita', 39], ['salan', 'Mirchi salan', 35]])];
+export const TACO = [SPICE, multi('extras', 'Add-ons', [['cheese', 'Extra cheese', 30], ['guac', 'Guacamole', 49]])];
+export const BOWL = [multi('extras', 'Add-ons', [['seeds', 'Toasted seeds', 25], ['avocado', 'Extra avocado', 69], ['hummus', 'Hummus', 49]])];
+export const PASTA = [PORTION, multi('extras', 'Add-ons', [['cheese', 'Extra cheese', 40], ['garlic', 'Garlic bread', 69]])];
+export const CAKE = [single('weight', 'Weight', [['half', '500 g'], ['one', '1 kg', 450]])];
 
 /** Photo names map to Unsplash ids in scripts/fetch-photos.mjs. */
 // [slug, name, description, price, diet (v = veg, vg = vegan, n = non-veg), section, category, options, flags (b = bestseller, r = recommended)]

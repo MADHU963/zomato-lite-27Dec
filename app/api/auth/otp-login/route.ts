@@ -1,5 +1,5 @@
 import { cleanContact } from '@/lib/account';
-import { findUser, startSession, useOtp } from '@/lib/auth';
+import { findUser, markVerified, startSession, useOtp } from '@/lib/auth';
 import { fail, guardJson, overLimit, tooMany } from '@/lib/http';
 
 export const POST = (request: Request) =>
@@ -11,6 +11,7 @@ export const POST = (request: Request) =>
     if (wrong) return fail(400, wrong);
     const user = await findUser(contact);
     if (!user) return fail(400, 'That OTP isn’t right. Check it and try again.');
+    await markVerified(user, contact);
     await startSession(user);
     return Response.json({ success: true });
   });

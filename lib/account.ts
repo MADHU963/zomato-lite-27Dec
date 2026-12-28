@@ -38,6 +38,12 @@ export function cleanEmail(value: unknown): string | null {
 /** Whichever of the two someone typed, in the form it is stored. */
 export const cleanContact = (value: unknown) => cleanMobile(value) ?? cleanEmail(value);
 
+/** m***@gmail.com or ******1234, for saying where a code went. */
+export function maskContact(contact: string) {
+  const at = contact.indexOf('@');
+  return at > 0 ? `${contact[0]}***${contact.slice(at)}` : `******${contact.slice(-4)}`;
+}
+
 export interface Registration {
   name: string;
   email: string;

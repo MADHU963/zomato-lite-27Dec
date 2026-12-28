@@ -8,7 +8,7 @@ import { cleanMobile, passwordError, passwordStrength } from '../lib/account.ts'
 import { safeNext } from '../lib/client.ts';
 import { applyCoupon } from '../lib/coupons.ts';
 import { matches } from '../lib/match.ts';
-import { distanceKm, parsePlace } from '../lib/places.ts';
+import { distanceKm, searchPlaces, serves } from '../lib/places.ts';
 import { isOpenNow } from '../lib/time.ts';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
@@ -46,12 +46,23 @@ const person = () => {
   mobiles.push(mobile);
   return { name: 'Test Customer', email: `test-${mobile}@example.com`, mobile, password: PASSWORD, confirm: PASSWORD };
 };
+const wrongCode = (otp) => (otp === '000000' ? '111111' : '000000');
+/** Verifies one contact with its own OTP. Returns the proof to register with. */
+async function prove(c, contact, purpose = 'register') {
+  const { body } = await c.post('auth/otp', { purpose, contact });
+  assert.match(body.testOtp, /^\d{6}$/);
+  const { status, body: done } = await c.post('auth/verify', { purpose, contact, otp: body.testOtp });
+  assert.equal(status, 200);
+  return done.proof;
+}
+const HOME = { label: 'Home', line: '12 Test Lane', localityId: 102, pincode: '141002' };
 async function join() {
   const c = client();
   const details = person();
-  const { body } = await c.post('auth/otp', { purpose: 'register', ...details });
-  assert.equal((await c.post('auth/register', { ...details, otp: body.testOtp })).status, 201);
-  const address = await c.post('addresses', { label: 'Home', line: '12 Test Lane', area: 'Model Town' });
+  const [emailProof, mobileProof] = await Promise.all([prove(c, details.email), prove(c, details.mobile)]);
+  assert.equal((await c.post('auth/register', { ...details, emailProof, mobileProof })).status, 201);
+  const address = await c.post('addresses', HOME);
+  assert.equal(address.status, 201, JSON.stringify(address.body));
   return Object.assign(c, { details, address: address.body.id });
 }
 const cart = (extra) => ({ restaurantId: restaurant, items: [{ key: 'a', dishId: dish, quantity: 2, options: { size: ['l'], extras: ['cheese'] } }], ...extra });
@@ -59,7 +70,8 @@ const order = (who, extra) => ({ ...cart(), clientKey: randomUUID(), addressId: 
 const status = async (number) => (await sql.query('select status, payment_status as payment from orders where number = $1', [number]))[0];
 
 before(async () => {
-  restaurant = (await sql.query("insert into restaurants (name, cuisine, area, lat, lng, delivery_fee, min_order) values ('Temporary ordering test', 'Test', 'Test', 30.8885, 75.8462, 17, 100) returning id"))[0].id;
+  restaurant = (await sql.query("insert into restaurants (name, cuisine, area, lat, lng, delivery_fee, min_order, city_id) values ('Temporary ordering test', 'Test', 'Test', 30.8885, 75.8462, 17, 100, 1) returning id"))[0].id;
+  await sql.query('insert into restaurant_service_areas (restaurant_id, delivery_radius_km) values ($1, 7)', [restaurant]);
   [dish, second] = (await sql.query("insert into dishes (restaurant_id, name, price, options) values ($1, 'Pizza', 100, $2), ($1, 'Tea', 40, '[]') returning id", [restaurant, JSON.stringify(OPTIONS)])).map((r) => r.id);
   await sql.query(
     `insert into restaurant_coupons (code, title, kind, value, min_order, restaurant_id, first_order_only, expires_at) values
@@ -69,8 +81,9 @@ before(async () => {
   [asha, ravi] = await Promise.all([join(), join()]);
 });
 after(async () => {
+  await sql.query('delete from user_addresses where user_id in (select id from users where mobile = any($1::text[]))', [mobiles]);
   await sql.query('delete from users where mobile = any($1::text[]) or lower(email) = any($2::text[])', [mobiles, emails]);
-  await sql.query('delete from otp_codes where mobile = any($1::text[])', [[...mobiles, ...emails]]);
+  await sql.query('delete from otp_codes where mobile = any($1::text[])', [[...mobiles, ...emails, ...mobiles.map((m) => `test-${m}@example.com`)]]);
   if (restaurant) await sql.query('delete from restaurants where id = $1', [restaurant]);
 });
 
@@ -92,46 +105,71 @@ test('opening hours can run past midnight', () => {
   assert.equal(isOpenNow('11:00', '23:00', at('23:00')), false);
   assert.equal(isOpenNow('00:00', '00:00', at('04:00')), true);
 });
-test('distance, location cookie, search and redirects', () => {
+test('distance, search and redirects', () => {
   assert.equal(distanceKm({ lat: 30.9, lng: 75.8 }, { lat: 30.9, lng: 75.8 }), 0);
   assert.ok(Math.abs(distanceKm({ lat: 28.6139, lng: 77.209 }, { lat: 19.076, lng: 72.8777 }) - 1148) < 10);
-  assert.equal(parsePlace('{"lat":999,"lng":0,"label":"x","source":"demo"}').label, 'Sarabha Nagar');
   assert.ok(matches('burgers', 'Classic Burger') && matches('biry', 'Veg Biryani') && !matches('egg', 'Veg Biryani'));
   assert.deepEqual(['/orders', '//evil.example', '/\\evil.example', 'https://evil.example', null].map(safeNext), ['/orders', '/', '/', '/', '/']);
 });
 test('a coupon never takes off more than the food costs', () => {
-  const coupon = { kind: 'flat', value: 100, minOrder: 0, maxDiscount: null, restaurantId: null, firstOrderOnly: false, unavailable: null };
+  const coupon = { kind: 'flat', value: 100, minOrder: 0, maxDiscount: null, restaurantId: null, cityId: null, customerLimit: null, firstOrderOnly: false, unavailable: null };
   assert.equal(applyCoupon(coupon, { restaurantId: 1, subtotal: 60, deliveryFee: 20, hasOrderedBefore: false }).discount, 60);
 });
 
 // --- accounts ------------------------------------------------------------------
 
-test('an account needs a strong password and the right OTP, which works once', async () => {
+test('an account is only made once the email and the mobile number are both verified', async () => {
   const c = client();
   const details = person();
-  const weak = await c.post('auth/otp', { purpose: 'register', ...details, password: 'weak', confirm: 'weak' });
-  assert.equal(weak.status, 400);
-  assert.ok(weak.body.fields.password);
-  const { body } = await c.post('auth/otp', { purpose: 'register', ...details });
-  assert.equal((await c.post('auth/otp', { purpose: 'register', ...details })).status, 429, 'resend has to wait');
-  const wrong = body.testOtp === '000000' ? '111111' : '000000';
-  assert.equal((await c.post('auth/register', { ...details, otp: wrong })).status, 400);
+  const register = (extra) => c.post('auth/register', { ...details, ...extra });
+  assert.ok((await register({ password: 'weak', confirm: 'weak' })).body.fields.password);
+  assert.deepEqual((await register()).body.unverified, ['email', 'mobile']);
+
+  const sent = await c.post('auth/otp', { purpose: 'register', contact: details.email });
+  assert.equal(sent.body.to, 't***@example.com');
+  assert.equal(sent.body.test, true, 'marked as a test OTP');
+  assert.equal((await c.post('auth/otp', { purpose: 'register', contact: details.email })).status, 429, 'resend has to wait');
+  const check = (otp) => c.post('auth/verify', { purpose: 'register', contact: details.email, otp });
+  assert.equal((await check(wrongCode(sent.body.testOtp))).status, 400);
+  const emailProof = (await check(sent.body.testOtp)).body.proof;
+  assert.equal((await check(sent.body.testOtp)).status, 400, 'an OTP works once');
+  assert.deepEqual((await register({ emailProof })).body.unverified, ['mobile']);
+
+  const mobileProof = await prove(c, details.mobile);
+  assert.deepEqual((await register({ emailProof: mobileProof, mobileProof: emailProof })).body.unverified, ['email', 'mobile'], 'proofs belong to their contact');
   assert.equal((await sql.query('select 1 from users where mobile = $1', [details.mobile])).length, 0);
-  assert.equal((await c.post('auth/register', { ...details, password: 'weak', confirm: 'weak', otp: body.testOtp })).status, 400);
-  const created = await c.post('auth/register', { ...details, otp: body.testOtp });
+  const created = await register({ emailProof, mobileProof });
   assert.equal(created.status, 201);
   assert.match(created.cookies.find((x) => x.startsWith('bb_session=')), /HttpOnly.*SameSite=lax/i);
-  const [saved] = await sql.query('select password_hash from users where mobile = $1', [details.mobile]);
+  const [saved] = await sql.query('select password_hash, email_verified_at, mobile_verified_at from users where mobile = $1', [details.mobile]);
   assert.match(saved.password_hash, /^\$2[aby]\$/);
-  assert.equal((await client().post('auth/register', { ...details, otp: body.testOtp })).status, 409);
+  assert.ok(saved.email_verified_at && saved.mobile_verified_at);
+  assert.equal((await client().post('auth/register', { ...details, emailProof, mobileProof })).status, 409);
+  assert.equal((await client().post('auth/otp', { purpose: 'register', contact: details.mobile })).status, 409, 'no second account');
 });
-test('five wrong guesses end an OTP', async () => {
+test('five wrong guesses end an OTP, and so does time', async () => {
   const c = client();
-  const details = person();
-  const { body } = await c.post('auth/otp', { purpose: 'register', ...details });
-  const wrong = body.testOtp === '000000' ? '111111' : '000000';
-  for (let i = 0; i < 5; i++) assert.equal((await c.post('auth/register', { ...details, otp: wrong })).status, 400);
-  assert.equal((await c.post('auth/register', { ...details, otp: body.testOtp })).status, 400);
+  const { email, mobile } = person();
+  const { body } = await c.post('auth/otp', { purpose: 'register', contact: mobile });
+  const check = (contact, otp) => c.post('auth/verify', { purpose: 'register', contact, otp });
+  for (let i = 0; i < 5; i++) assert.equal((await check(mobile, wrongCode(body.testOtp))).status, 400);
+  assert.equal((await check(mobile, body.testOtp)).status, 400);
+  const late = await c.post('auth/otp', { purpose: 'register', contact: email });
+  await sql.query("update otp_codes set expires_at = now() - interval '1 second' where mobile = $1", [email]);
+  assert.match((await check(email, late.body.testOtp)).body.error, /expired/);
+  const stored = await sql.query('select code_hash from otp_codes where mobile = any($1::text[])', [[email, mobile]]);
+  assert.ok(stored.every((o) => !o.code_hash.includes(body.testOtp) && !o.code_hash.includes(late.body.testOtp)), 'only hashes are stored');
+});
+test('a changed email is only saved once verified', async () => {
+  const c = await join();
+  const next = `new-${c.details.email}`;
+  emails.push(next);
+  await c.call('PATCH', 'me', { email: next });
+  const email = async () => (await sql.query('select email from users where mobile = $1', [c.details.mobile]))[0].email;
+  assert.equal(await email(), c.details.email);
+  await prove(c, next, 'contact');
+  assert.equal(await email(), next);
+  assert.equal((await c.post('auth/otp', { purpose: 'contact', contact: asha.details.mobile })).status, 409, 'someone else’s number');
 });
 test('login by email or mobile; wrong passwords and other sites are refused', async () => {
   const { email, mobile } = asha.details;
@@ -143,7 +181,7 @@ test('login by email or mobile; wrong passwords and other sites are refused', as
 test('a stranger is never shown a login OTP, and cannot tell whether the number exists', async () => {
   const known = await client().post('auth/otp', { purpose: 'login', contact: asha.details.mobile });
   const unknown = await client().post('auth/otp', { purpose: 'login', contact: person().mobile });
-  assert.deepEqual(known.body, unknown.body);
+  assert.deepEqual({ ...known.body, to: '' }, { ...unknown.body, to: '' });
   assert.equal(known.body.testOtp, null);
 });
 test('on their own browser a customer can reset the password, which ends other sessions', async () => {
@@ -159,50 +197,146 @@ test('on their own browser a customer can reset the password, which ends other s
   assert.equal((await client().post('auth/login', { login: c.details.mobile, password: PASSWORD })).status, 401);
 });
 
-test('checkout: a phone number and OTP make an account, and only its own browser sees the next OTP', async () => {
-  const c = client();
-  const { mobile } = person();
-  const ask = { method: 'mobile', mobile };
-  assert.equal((await c.post('auth/checkout', { ...ask, mobile: '12345' })).status, 400);
-  const { body } = await c.post('auth/checkout', ask);
-  assert.equal(body.isNew, true);
-  assert.ok((await c.post('auth/checkout', { ...ask, otp: body.testOtp })).body.fields.name, 'a name is needed');
-  assert.ok((await c.post('auth/checkout', { ...ask, name: 'Mina', otp: body.testOtp === '000000' ? '111111' : '000000' })).body.fields.otp);
-  assert.equal((await sql.query('select 1 from users where mobile = $1', [mobile])).length, 0);
-  assert.equal((await c.post('auth/checkout', { ...ask, name: 'Mina', otp: body.testOtp })).status, 201);
-  const address = (await c.post('addresses', { label: 'Home', line: '12 Test Lane', area: 'Model Town' })).body.id;
-  assert.equal((await c.post('orders', { ...order(asha), addressId: address, mobile, method: 'cod' })).status, 201);
-
+test('checkout: phone and OTP signs in a known customer; someone new is sent to sign up', async () => {
+  const ask = { method: 'mobile', mobile: ravi.details.mobile };
+  assert.equal((await client().post('auth/checkout', { ...ask, mobile: '12345' })).status, 400);
+  assert.deepEqual((await client().post('auth/checkout', { ...ask, mobile: person().mobile })).body, { isNew: true });
   const stranger = await client().post('auth/checkout', ask);
-  assert.deepEqual([stranger.status, stranger.body.isNew, stranger.body.testOtp], [200, false, null]);
-  assert.equal((await client().post('auth/login', { login: mobile, password: PASSWORD })).status, 401, 'no password yet');
-  // A first password needs no old one; after that the old one is needed.
-  assert.equal((await c.post('me/password', { password: PASSWORD, confirm: PASSWORD })).status, 200);
-  assert.equal((await c.post('me/password', { password: PASSWORD, confirm: PASSWORD })).status, 400);
-  assert.equal((await client().post('auth/login', { login: mobile, password: PASSWORD })).status, 200);
-  assert.equal((await c.call('PATCH', 'me', { name: 'Mina B', email: '' })).status, 200, 'email stays optional');
+  assert.deepEqual([stranger.status, stranger.body.testOtp], [200, null]);
+  const c = await join();
+  await c.post('auth/logout');
+  const again = { method: 'mobile', mobile: c.details.mobile };
+  const { body } = await c.post('auth/checkout', again);
+  assert.ok((await c.post('auth/checkout', { ...again, otp: wrongCode(body.testOtp) })).body.fields.otp);
+  assert.equal((await c.post('auth/checkout', { ...again, otp: body.testOtp })).status, 200);
+  assert.equal((await c.call('PATCH', 'me', {})).status, 200);
 });
-test('checkout: email needs a strong password, or the right one, before any OTP is shown', async () => {
-  const c = client();
-  const { email } = person();
-  emails.push(email);
-  const ask = { method: 'email', email, password: PASSWORD };
-  assert.ok((await c.post('auth/checkout', { ...ask, password: 'weak' })).body.fields.password);
-  const { body } = await c.post('auth/checkout', ask);
-  assert.equal((await c.post('auth/checkout', { ...ask, name: 'Tara', otp: body.testOtp })).status, 201);
-  const [saved] = await sql.query('select mobile, password_hash from users where lower(email) = $1', [email]);
-  assert.equal(saved.mobile, null);
-  assert.match(saved.password_hash, /^\$2[aby]\$/);
-
+test('checkout: email needs the right password before any OTP is shown', async () => {
+  const { details } = await join();
+  const ask = { method: 'email', email: details.email, password: PASSWORD };
+  assert.deepEqual((await client().post('auth/checkout', { ...ask, password: '' })).body, { needsPassword: true });
   const guess = await client().post('auth/checkout', { ...ask, password: 'Wrong#Pass1' });
-  assert.equal(guess.status, 401);
-  assert.equal(guess.body.testOtp, undefined);
+  assert.deepEqual([guess.status, guess.body.testOtp], [401, undefined]);
   const laptop = client();
-  const known = await laptop.post('auth/checkout', ask);
-  assert.deepEqual([known.status, known.body.isNew], [200, false]);
-  assert.equal((await laptop.post('auth/checkout', { ...ask, password: 'Wrong#Pass1', otp: known.body.testOtp })).status, 401, 'the OTP alone is not enough');
-  assert.equal((await laptop.post('auth/checkout', { ...ask, otp: known.body.testOtp })).status, 200);
+  const { body } = await laptop.post('auth/checkout', ask);
+  assert.equal((await laptop.post('auth/checkout', { ...ask, password: 'Wrong#Pass1', otp: body.testOtp })).status, 401, 'the OTP alone is not enough');
+  assert.equal((await laptop.post('auth/checkout', { ...ask, otp: body.testOtp })).status, 200);
   assert.equal((await laptop.call('PATCH', 'me', {})).status, 200);
+});
+
+// --- locations ---------------------------------------------------------------------
+
+const page = async (who, path) => (await fetch(`${BASE}${path}`, { headers: { cookie: [...who.jar].map(([k, v]) => `${k}=${v}`).join('; ') } })).text();
+/** Ids of the restaurant cards on a page. */
+const listed = (html) => [...new Set([...html.matchAll(/href="\/restaurant\/(\d+)" class|class="[^"]*" aria-label="View menu[^"]*" href="\/restaurant\/(\d+)"/g)].map((m) => Number(m[1] ?? m[2])))];
+
+test('the delivery rule: same city, then locality, PIN code or radius', () => {
+  const place = { cityId: 4, localityId: 401, pincode: '700064', lat: 22.586, lng: 88.417 };
+  const at = (cityId, area) => serves({ cityId, lat: 22.59, lng: 88.42, areas: [{ localityId: null, pincode: null, radiusKm: null, ...area }] }, place);
+  assert.deepEqual([at(4, { localityId: 401 }), at(4, { pincode: '700064' }), at(4, { radiusKm: 2 })], [true, true, true]);
+  assert.deepEqual([at(4, { localityId: 402 }), at(4, { pincode: '700016' }), at(4, { radiusKm: 0.1 }), at(2, { radiusKm: 50 }), at(4, {})], [false, false, false, false, false]);
+});
+test('every locality in every city has restaurants, and cities can be searched', async () => {
+  const { cities } = await (await fetch(`${BASE}/api/locations`)).json();
+  assert.ok(cities.length >= 22);
+  assert.ok(cities.reduce((n, c) => n + c.restaurants, 0) >= 150);
+  for (const c of cities) assert.ok(c.restaurants >= 10, c.name);
+  const rows = await sql.query(`select city_id as "cityId", lat, lng, (select json_agg(json_build_object('localityId', z.locality_id, 'pincode', z.pincode, 'radiusKm', z.delivery_radius_km)) from restaurant_service_areas z where z.restaurant_id = r.id and z.is_active) as areas from restaurants r where listed and operating_status = 'active' and lat is not null`);
+  for (const c of cities) for (const l of c.localities) {
+    const n = rows.filter((x) => x.areas && serves(x, { ...l, cityId: c.id, localityId: l.id })).length;
+    assert.ok(n >= 3, `${l.name}, ${c.name}: ${n}`);
+  }
+  const best = (q) => searchPlaces(cities, q).localities[0]?.locality.name;
+  assert.deepEqual([best('salt lake'), best('700064'), best('koramangala bengaluru')], ['Salt Lake', 'Salt Lake', 'Koramangala']);
+  assert.deepEqual(searchPlaces(cities, 'Bangalore').cities.map((c) => c.name), ['Bengaluru']);
+});
+test('changing city replaces the restaurants, and the choice is remembered', async () => {
+  const c = client();
+  const seen = {};
+  for (const [city, localityId] of [['Kolkata', 401], ['Mumbai', 201], ['Bengaluru', 501]]) {
+    const { status, body } = await c.post('location', { localityId });
+    assert.deepEqual([status, body.place.city], [200, city]);
+    const ids = listed(await page(c, '/explore'));
+    assert.ok(ids.length >= 5, `${city}: ${ids}`);
+    assert.ok(ids.every((id) => Math.floor(id / 100) === Math.floor(localityId / 100)), `${city}: ${ids}`);
+    seen[city] = ids;
+  }
+  assert.ok((await page(c, '/')).includes('Indiranagar'));
+  await c.post('location', { localityId: 401 });
+  const pure = listed(await page(c, '/explore?pureVeg=1'));
+  const kitchens = await sql.query('select veg_type from restaurants where id = any($1::int[])', [pure]);
+  assert.ok(pure.length && kitchens.every((k) => k.veg_type === 'pure_veg'));
+  assert.equal((await c.post('location', { localityId: 99999 })).status, 400);
+});
+test('shared coordinates and PIN codes find the locality; far away is not covered', async () => {
+  const find = async (body) => (await client().post('locations/find', body)).body;
+  assert.equal((await find({ lat: 22.586, lng: 88.417 })).place.locality, 'Salt Lake');
+  assert.equal((await find({ q: '700064' })).place.locality, 'Salt Lake');
+  assert.equal((await find({ lat: 8.0, lng: 93.5 })).covered, false);
+  assert.match((await find({ q: '999999' })).error, /don’t deliver/);
+});
+test('restaurants elsewhere and unknown ones each get their own message', async () => {
+  const c = client();
+  await c.post('location', { localityId: 401 });
+  const there = await page(c, '/restaurant/201');
+  assert.match(there, /does not currently deliver to/);
+  const [{ name }] = await sql.query('select name from restaurants where id = 201');
+  assert.match(await page(c, `/explore?q=${encodeURIComponent(name)}`), /doesn’t deliver to/);
+  assert.match(await page(c, '/explore?q=zzqqxx'), /We couldn’t find this restaurant on BiteBee yet\./);
+});
+test('a location that would empty the cart asks first, and the quote follows the location', async () => {
+  const c = client();
+  await c.post('location', { localityId: 102 });
+  assert.equal((await c.post('quote', cart())).body.problem, null);
+  const clash = await c.post('location', { localityId: 401, cartRestaurantId: restaurant });
+  assert.equal(clash.status, 409);
+  assert.equal(clash.body.cartConflict.place, 'Salt Lake, Kolkata');
+  assert.equal((await c.post('quote', cart())).body.wrongPlace, false, 'nothing changed yet');
+  assert.equal((await c.post('location', { localityId: 101, cartRestaurantId: restaurant })).status, 200, 'still delivered to');
+  assert.equal((await c.post('location', { localityId: 401, cartRestaurantId: restaurant, clearCart: true })).status, 200);
+  const { body } = await c.post('quote', cart());
+  assert.deepEqual([body.wrongPlace, body.distanceKm, body.etaMinutes], [true, null, null]);
+  assert.match(body.problem, /does not currently deliver to Salt Lake, Kolkata/);
+});
+test('addresses in several cities: one default, checked PIN codes, and no order to one out of reach', async () => {
+  const c = await join();
+  const add = (extra) => c.post('addresses', { label: 'Home', line: '4 Lake Road', localityId: 401, pincode: '700064', ...extra });
+  const kolkata = await add({ label: 'Parents’ home', building: 'Block B', landmark: 'City Centre', contact: '9876543210' });
+  assert.equal(kolkata.status, 201);
+  assert.ok((await add({ pincode: '400050' })).body.fields.pincode, 'a Mumbai PIN code for a Kolkata address');
+  assert.ok((await add({ localityId: 0 })).body.fields.localityId);
+  assert.ok((await add({ contact: '123' })).body.fields.contact);
+  const refused = await c.post('orders', order(c, { addressId: kolkata.body.id }));
+  assert.match(refused.body.error, /does not currently deliver to Salt Lake, Kolkata/);
+  const defaults = async () => (await c.call('GET', 'addresses')).body.filter((a) => a.isDefault).map((a) => a.id);
+  assert.deepEqual(await defaults(), [c.address]);
+  assert.equal((await c.call('PATCH', `addresses/${kolkata.body.id}`, {})).status, 200);
+  assert.deepEqual(await defaults(), [kolkata.body.id]);
+  assert.equal((await ravi.call('PATCH', `addresses/${kolkata.body.id}`, {})).status, 404);
+  assert.equal((await c.post('location', { addressId: kolkata.body.id })).body.place.city, 'Kolkata');
+  // Kept with the account, for any browser.
+  const phone = client();
+  await phone.post('auth/login', { login: c.details.mobile, password: PASSWORD });
+  assert.match(await page(phone, '/'), /Salt Lake/);
+  assert.equal((await c.call('DELETE', `addresses/${kolkata.body.id}`)).status, 204);
+  assert.deepEqual(await defaults(), [c.address]);
+});
+test('a city’s coupon works only there, and only as many times as it allows', async () => {
+  const c = client();
+  await c.post('location', { localityId: 401 });
+  const [food] = await sql.query('select d.id, d.price from dishes d where d.restaurant_id = 401 and d.price is not null and d.active order by d.price desc limit 1');
+  const quote = async (couponCode) => (await c.post('quote', { restaurantId: 401, items: [{ key: 'x', dishId: food.id, quantity: 10, options: {} }], couponCode })).body.coupon;
+  assert.equal((await quote('KOLKATA50')).applied, true);
+  assert.equal((await quote('MUMBAI20')).message, 'Only valid for deliveries in Mumbai.');
+  const code = `ONCE${suffix}`;
+  await sql.query("insert into restaurant_coupons (code, title, kind, value, min_order, restaurant_id, per_customer_limit, expires_at) values ($1, 'Once', 'flat', 7, 0, $2, 1, now() + interval '1 day')", [code, restaurant]);
+  const buyer = await join();
+  const buy = () => buyer.post('orders', order(buyer, { couponCode: code, expectedTotal: 372, method: 'cod' }));
+  const total = (await buyer.post('quote', cart({ couponCode: code }))).body.total;
+  assert.equal(total, 372);
+  const results = await Promise.all([buy(), buy()]);
+  assert.deepEqual(results.map((x) => x.status === 201).sort(), [false, true], 'two at once still use it once');
+  assert.match((await buyer.post('quote', cart({ couponCode: code }))).body.coupon.message, /used this coupon 1 time/);
 });
 
 // --- cart, coupons, orders -------------------------------------------------------
@@ -228,7 +362,7 @@ test('coupons explain why they do not apply', async () => {
   assert.match((await message(asha, `OLD${suffix}`)).message, /expired/);
   assert.match((await message(client(), `FIRST${suffix}`)).message, /Log in/);
   assert.equal((await message(asha, `FIRST${suffix}`)).applied, true);
-  const other = await asha.post('quote', { restaurantId: 103, items: [{ key: 'x', dishId: 10301, quantity: 1, options: {} }], couponCode: `FIRST${suffix}` });
+  const other = await asha.post('quote', { restaurantId: 104, items: [{ key: 'x', dishId: 10401, quantity: 1, options: {} }], couponCode: `FIRST${suffix}` });
   assert.match(other.body.coupon.message, /Only valid at/);
 });
 test('an order needs a login, an address and the agreed total', async () => {

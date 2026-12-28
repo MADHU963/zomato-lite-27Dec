@@ -141,6 +141,9 @@
     @apply m-auto w-[min(32rem,calc(100%-2rem))] max-w-none overflow-hidden rounded-3xl bg-card p-0 text-ink shadow-lift open:animate-rise;
     max-height: min(44rem, calc(100dvh - 2rem));
   }
+  dialog.sheet-wide {
+    @apply w-[min(44rem,calc(100%-2rem))];
+  }
   .field[aria-invalid='true'] {
     @apply border-error;
   }

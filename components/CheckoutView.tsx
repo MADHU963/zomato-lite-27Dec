@@ -2,24 +2,32 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { send } from '@/lib/client';
 import { rupees } from '@/lib/time';
-import type { Address, PaymentMethod, User } from '@/lib/types';
-import { AddressForm } from './AddressForm';
+import type { Address, PaymentMethod, Place, User } from '@/lib/types';
+import { AddressForm, AddressText } from './AddressForm';
 import { useCart, useQuote } from './Cart';
 import { Field } from './Field';
 import { Icon } from './Icon';
 import { Message } from './Message';
 import { CHECKOUT_GRID, OrderSummary } from './OrderSummary';
 import { PaymentChoice } from './PaymentChoice';
+import { draftAddress, usePlace } from './place-context';
+import { VerifyNudge } from './VerifyNudge';
 
-export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) {
+/** Starts from an address in the location being browsed. With none, asks for the full address there. */
+export function CheckoutView({ user, saved, place: browsing }: { user: User; saved: Address[]; place: Place | null }) {
+  const { choose } = usePlace();
+  const start = browsing ? saved.find((a) => a.place.localityId === browsing.localityId) : saved[0];
   const cart = useCart();
   const router = useRouter();
   const [addresses, setAddresses] = useState(saved);
-  const [addressId, setAddressId] = useState<number | null>(saved[0]?.id ?? null);
-  const [editing, setEditing] = useState<Address | 'new' | null>(saved.length ? null : 'new');
+  const [addressId, setAddressId] = useState<number | null>(start?.id ?? null);
+  const [editing, setEditing] = useState<Address | 'new' | null>(start ? null : 'new');
+  // Typed into the location pop-up before signing in. Read after mounting, since only the browser has it.
+  const [draft, setDraft] = useState<{ value: ReturnType<typeof draftAddress.read> } | null>(null);
+  useEffect(() => setDraft({ value: draftAddress.read() }), []);
   const [name, setName] = useState(user.name);
   const [mobile, setMobile] = useState(user.mobile ?? '');
   const [instructions, setInstructions] = useState('');
@@ -99,7 +107,7 @@ export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) 
                       <span className="min-w-0">
                         <span className="block font-semibold">{a.label}</span>
                         <span className="block break-words">
-                          {a.line}, {a.area}
+                          <AddressText a={a} />
                         </span>
                       </span>
                     </label>
@@ -109,14 +117,18 @@ export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) 
                   </div>
                 ),
               )}
-              {editing === 'new' ? (
+              {editing === 'new' && draft ? (
                 <AddressForm
+                  near={browsing}
+                  draft={draft.value?.localityId === browsing?.localityId ? draft.value : null}
                   onCancel={addresses.length ? () => setEditing(null) : undefined}
                   onSaved={(next) => {
                     setAddresses([next, ...addresses]);
                     setAddressId(next.id);
                     setEditing(null);
                     setFailure('');
+                    draftAddress.write(null);
+                    setDraft({ value: null });
                   }}
                 />
               ) : (
@@ -133,8 +145,11 @@ export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) 
             </h2>
             <p className="-mt-3 mb-4 flex items-center gap-1.5 break-words text-veg">
               <Icon name="check" className="size-4" />
-              Verified: {user.mobile ?? user.email}
+              Verified: {[user.mobileVerified && user.mobile, user.emailVerified && user.email].filter(Boolean).join(' and ')}
             </p>
+            <div className="mb-4">
+              <VerifyNudge user={user} />
+            </div>
             <div className="grid gap-4 sm:max-md:grid-cols-2 lg:grid-cols-2">
               <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" error={errors.customerName} />
               <Field label="Mobile number" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} autoComplete="tel-national" error={errors.mobile} />
@@ -169,6 +184,11 @@ export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) 
           {error && (
             <button type="button" className="link min-h-11" onClick={retry}>
               Try again
+            </button>
+          )}
+          {quote?.wrongPlace && addressId && (
+            <button type="button" className="btn btn-sm btn-outline mt-3 w-full" onClick={async () => setFailure((await choose({ addressId }, '/explore')) ?? '')}>
+              Find restaurants near this address
             </button>
           )}
           <button className="btn btn-primary mt-4 w-full" disabled={placing || loading || !quote || Boolean(quote.problem || couponProblem)}>
