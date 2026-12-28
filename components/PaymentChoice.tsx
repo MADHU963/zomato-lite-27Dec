@@ -12,7 +12,7 @@ export function PaymentChoice({ value, onChange }: { value: PaymentMethod; onCha
   return (
     <fieldset>
       <legend className="sr-only">Payment method</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 sm:max-md:grid-cols-2 lg:grid-cols-2">
         {(Object.entries(PAYMENT_METHODS) as [PaymentMethod, string][]).map(([key, label]) => (
           <label key={key} className="relative flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-2 hover:border-brand has-checked:border-brand has-checked:bg-brand-soft">
             <input type="radio" name="payment" checked={value === key} onChange={() => onChange(key)} className="size-5 accent-brand" />

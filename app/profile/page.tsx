@@ -45,7 +45,7 @@ export default async function ProfilePage() {
         <h1 className="min-w-0 text-3xl font-semibold break-words sm:text-4xl">Hi, {user.name}</h1>
         <LogoutButton />
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 md:grid-cols-2">
         <div className="grid gap-6">
           <Section id="details" title="Personal information">
             <DetailsForm user={user} />
@@ -54,7 +54,7 @@ export default async function ProfilePage() {
             <AddressBook saved={addresses} />
           </Section>
           <Section id="security" title="Account security">
-            <PasswordForm />
+            <PasswordForm hasPassword={user.hasPassword} />
           </Section>
         </div>
         <div className="grid gap-6">

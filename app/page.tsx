@@ -28,12 +28,11 @@ export default async function Home() {
     seen.set(d.restaurantId, n);
     return n <= 2;
   }).slice(0, 10);
-  const wide = 'w-[min(19rem,82vw)]';
 
   return (
     <main className="bg-gradient-to-b from-sand to-paper to-[42rem]">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 pt-6 *:min-w-0 sm:px-8 sm:pt-8">
-        <div className="lg:flex lg:items-end lg:justify-between lg:gap-8">
+        <div className="md:flex md:items-end md:justify-between md:gap-8">
           <div>
             <h1 className="text-3xl leading-tight font-semibold sm:text-4xl">
               {user ? `${hello.slice(0, -1)}, ${user.name.split(' ')[0]}${hello.slice(-1)}` : hello} <span className="text-brand">What are you craving today?</span>
@@ -41,7 +40,7 @@ export default async function Home() {
             <p className="mt-1 text-lg text-muted">Discover delicious food around you.</p>
           </div>
           <div className="mt-4 flex gap-3">
-            <SearchBox className="min-w-0 flex-1 lg:hidden" />
+            <SearchBox className="min-w-0 flex-1 md:hidden" />
             <VegSwitch on={false} href="/explore?diet=veg" />
           </div>
         </div>
@@ -52,18 +51,18 @@ export default async function Home() {
           </h2>
           <Categories categories={categories} />
         </section>
-        <Shelf title="Restaurants near you" note={`Distances from ${place.label}`} href="/explore?sort=nearest" width={wide}>{cards(top(restaurants, near))}</Shelf>
-        <Shelf title="Most ordered dishes" href="/explore?sort=popular" width="w-60">
+        <Shelf title="Restaurants near you" note={`Distances from ${place.label}`} href="/explore?sort=nearest" width="shelf-card">{cards(top(restaurants, near))}</Shelf>
+        <Shelf title="Most ordered dishes" href="/explore?sort=popular" width="shelf-dish">
           {mostOrdered.map((d) => (
             <DishTile key={d.id} dish={d} shop={{ id: d.restaurantId, name: d.restaurantName }} open={d.restaurantOpen} showShop />
           ))}
         </Shelf>
-        <Shelf title="Popular restaurants" href="/explore?sort=popular" width={wide}>{cards(top(restaurants, (a, b) => b.orders - a.orders || b.totalReviews - a.totalReviews || near(a, b)))}</Shelf>
-        <Shelf title="Highest-rated restaurants" href="/explore?sort=rating" width={wide}>{cards(top(restaurants, (a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0)))}</Shelf>
-        <Shelf title="Pure vegetarian" note="Kitchens that serve only vegetarian food" href="/explore?pureVeg=1" width={wide}>{cards(top(restaurants.filter((r) => r.vegType === 'pure_veg'), near))}</Shelf>
-        <Shelf title="Best offers near you" href="/explore?offers=1" width={wide}>{cards(top(restaurants.filter((r) => r.offer), near))}</Shelf>
-        <Shelf title="Fast delivery" note="With you in about 30 minutes or less" href="/explore?fast=1" width={wide}>{cards(top(restaurants.filter((r) => r.etaMax <= 30), (a, b) => a.etaMin - b.etaMin))}</Shelf>
-        <Shelf title="Newly added restaurants" href="/explore?sort=newest" width={wide}>{cards(top(restaurants, (a, b) => b.joinedOn.localeCompare(a.joinedOn)))}</Shelf>
+        <Shelf title="Popular restaurants" href="/explore?sort=popular" width="shelf-card">{cards(top(restaurants, (a, b) => b.orders - a.orders || b.totalReviews - a.totalReviews || near(a, b)))}</Shelf>
+        <Shelf title="Highest-rated restaurants" href="/explore?sort=rating" width="shelf-card">{cards(top(restaurants, (a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0)))}</Shelf>
+        <Shelf title="Pure vegetarian" note="Kitchens that serve only vegetarian food" href="/explore?pureVeg=1" width="shelf-card">{cards(top(restaurants.filter((r) => r.vegType === 'pure_veg'), near))}</Shelf>
+        <Shelf title="Best offers near you" href="/explore?offers=1" width="shelf-card">{cards(top(restaurants.filter((r) => r.offer), near))}</Shelf>
+        <Shelf title="Fast delivery" note="With you in about 30 minutes or less" href="/explore?fast=1" width="shelf-card">{cards(top(restaurants.filter((r) => r.etaMax <= 30), (a, b) => a.etaMin - b.etaMin))}</Shelf>
+        <Shelf title="Newly added restaurants" href="/explore?sort=newest" width="shelf-card">{cards(top(restaurants, (a, b) => b.joinedOn.localeCompare(a.joinedOn)))}</Shelf>
       </div>
     </main>
   );

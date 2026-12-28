@@ -7,10 +7,11 @@ import { send } from '@/lib/client';
 import { rupees } from '@/lib/time';
 import type { Address, PaymentMethod, User } from '@/lib/types';
 import { AddressForm } from './AddressForm';
-import { Bill } from './Bill';
 import { useCart, useQuote } from './Cart';
 import { Field } from './Field';
+import { Icon } from './Icon';
 import { Message } from './Message';
+import { CHECKOUT_GRID, OrderSummary } from './OrderSummary';
 import { PaymentChoice } from './PaymentChoice';
 
 export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) {
@@ -20,7 +21,7 @@ export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) 
   const [addressId, setAddressId] = useState<number | null>(saved[0]?.id ?? null);
   const [editing, setEditing] = useState<Address | 'new' | null>(saved.length ? null : 'new');
   const [name, setName] = useState(user.name);
-  const [mobile, setMobile] = useState(user.mobile);
+  const [mobile, setMobile] = useState(user.mobile ?? '');
   const [instructions, setInstructions] = useState('');
   const [contactless, setContactless] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>(user.preferredPayment ?? 'upi');
@@ -71,7 +72,7 @@ export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) 
   return (
     <main className="mx-auto max-w-6xl px-5 pt-6 sm:px-8 sm:pt-8">
       <h1 className="mb-6 text-3xl font-semibold sm:text-4xl">Checkout</h1>
-      <form onSubmit={place} noValidate className="grid items-start gap-6 lg:grid-cols-[1fr_23rem]">
+      <form onSubmit={place} noValidate className={CHECKOUT_GRID}>
         <div className="grid gap-6">
           <section className="panel" aria-labelledby="where">
             <h2 id="where" className={heading}>
@@ -130,13 +131,17 @@ export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) 
             <h2 id="who" className={heading}>
               Your details
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <p className="-mt-3 mb-4 flex items-center gap-1.5 break-words text-veg">
+              <Icon name="check" className="size-4" />
+              Verified: {user.mobile ?? user.email}
+            </p>
+            <div className="grid gap-4 sm:max-md:grid-cols-2 lg:grid-cols-2">
               <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" error={errors.customerName} />
               <Field label="Mobile number" type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} autoComplete="tel-national" error={errors.mobile} />
-              <div className="sm:col-span-2">
+              <div className="sm:max-md:col-span-2 lg:col-span-2">
                 <Field label={<>Delivery instructions <span className="font-normal text-muted">(optional)</span></>} value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={200} placeholder="For example, ring the second bell" />
               </div>
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 sm:col-span-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 sm:max-md:col-span-2 lg:col-span-2">
                 <input type="checkbox" checked={contactless} onChange={(e) => setContactless(e.target.checked)} className="size-5 accent-brand" />
                 Contactless delivery: leave it at my door
               </label>
@@ -152,31 +157,7 @@ export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) 
           </section>
         </div>
 
-        <section className="panel lg:sticky lg:top-24" aria-labelledby="summary" aria-busy={loading}>
-          <h2 id="summary" className="text-xl font-semibold">
-            Order summary
-          </h2>
-          {quote ? (
-            <>
-              <p className="mb-3 text-muted">
-                {quote.restaurant.name} • about {quote.etaMinutes} min
-              </p>
-              <ul className="mb-3 grid gap-2 border-b border-line pb-3">
-                {quote.lines.map((l) => (
-                  <li key={l.key} className="flex justify-between gap-4">
-                    <span className="min-w-0">
-                      {l.quantity} × {l.name}
-                      {l.optionLabels.length > 0 && <span className="block text-sm text-muted">{l.optionLabels.join(', ')}</span>}
-                    </span>
-                    <span className="tabular-nums">{rupees(l.lineTotal)}</span>
-                  </li>
-                ))}
-              </ul>
-              <Bill bill={quote} code={quote.coupon?.code} />
-            </>
-          ) : (
-            <p className="py-6 text-muted">{error ?? 'Working out your total…'}</p>
-          )}
+        <OrderSummary quote={quote} error={error} loading={loading}>
           <div role="alert">
             {(failure || quote?.problem || couponProblem) && <p className="mt-4 rounded-xl border border-error px-4 py-3 text-error">{failure || quote?.problem || couponProblem}</p>}
           </div>
@@ -196,7 +177,7 @@ export function CheckoutView({ user, saved }: { user: User; saved: Address[] }) 
           <Link href="/cart" className="btn btn-sm btn-quiet mt-1 w-full">
             Back to cart
           </Link>
-        </section>
+        </OrderSummary>
       </form>
     </main>
   );

@@ -55,18 +55,18 @@ export function CartView({ coupons }: { coupons: Coupon[] }) {
       <h1 className="text-3xl font-semibold sm:text-4xl">Your cart</h1>
       <p className="mt-1 text-lg text-muted">
         From{' '}
-        <Link href={`/restaurant/${quote.restaurant.id}`} className="link">
+        <Link href={`/restaurant/${quote.restaurant.id}`} className="link roomy">
           {quote.restaurant.name}
         </Link>
       </p>
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_23rem]">
+      <div className="mt-6 grid items-start gap-6 md:grid-cols-[1fr_18rem] lg:grid-cols-[1fr_23rem]">
         <ul className="panel divide-y divide-line py-1 sm:py-2">
           {quote.lines.map((line) => {
             // Shown from the cart, so a tap is felt before the new price arrives.
             const quantity = cart.items.find((i) => i.key === line.key)?.quantity ?? 0;
             if (!quantity) return null;
             return (
-              <li key={line.key} className="grid grid-cols-[4.5rem_1fr] gap-4 py-4 sm:grid-cols-[6rem_1fr]">
+              <li key={line.key} className="grid grid-cols-[4.5rem_1fr] gap-4 py-4 sm:max-md:grid-cols-[6rem_1fr] lg:grid-cols-[6rem_1fr]">
                 <div className="relative aspect-square overflow-hidden rounded-xl">
                   <Photo src={line.imageUrl} alt="" sizes="96px" />
                 </div>
@@ -91,7 +91,7 @@ export function CartView({ coupons }: { coupons: Coupon[] }) {
           })}
         </ul>
 
-        <div className="grid gap-6">
+        <div className="grid gap-6 md:sticky md:top-24 short:static">
           <section className="panel" aria-labelledby="coupon">
             <h2 id="coupon" className="mb-3 text-xl font-semibold">
               Coupon

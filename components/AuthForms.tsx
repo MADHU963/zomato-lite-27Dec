@@ -131,7 +131,7 @@ export function LoginForm({ next }: { next: string }) {
   const { sent, setSent, otp, setOtp, request } = useOtp();
 
   const getCode = async () => {
-    const result = await request({ purpose: 'login', mobile: login });
+    const result = await request({ purpose: 'login', contact: login });
     setFailure(result.ok ? '' : result.error);
   };
   async function submit(event: FormEvent) {
@@ -143,7 +143,7 @@ export function LoginForm({ next }: { next: string }) {
       await getCode();
       return setBusy(false);
     }
-    const result = mode === 'password' ? await send('/api/auth/login', { login, password }) : await send('/api/auth/otp-login', { mobile: login, otp });
+    const result = mode === 'password' ? await send('/api/auth/login', { login, password }) : await send('/api/auth/otp-login', { contact: login, otp });
     if (result.ok) return arrive();
     setBusy(false);
     setFailure(result.error);
@@ -169,7 +169,7 @@ export function LoginForm({ next }: { next: string }) {
         ))}
       </div>
       {!(mode === 'otp' && sent) && (
-        <Field label={mode === 'password' ? 'Email or mobile number' : 'Mobile number'} value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" type={mode === 'otp' ? 'tel' : 'text'} />
+        <Field label="Email or mobile number" value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" />
       )}
       {mode === 'password' && (
         <div>
@@ -196,7 +196,7 @@ export function LoginForm({ next }: { next: string }) {
 
 export function ResetForm() {
   const arrive = useArrive('/profile');
-  const [mobile, setMobile] = useState('');
+  const [contact, setContact] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<Errors>({});
@@ -205,7 +205,7 @@ export function ResetForm() {
   const { sent, otp, setOtp, request } = useOtp();
 
   const getCode = async () => {
-    const result = await request({ purpose: 'reset', mobile });
+    const result = await request({ purpose: 'reset', contact });
     setFailure(result.ok ? '' : result.error);
   };
   async function submit(event: FormEvent) {
@@ -223,7 +223,7 @@ export function ResetForm() {
       await getCode();
       return setBusy(false);
     }
-    const result = await send('/api/auth/reset', { mobile, otp, password, confirm });
+    const result = await send('/api/auth/reset', { contact, otp, password, confirm });
     if (result.ok) return arrive();
     setBusy(false);
     setErrors(result.fields);
@@ -232,7 +232,7 @@ export function ResetForm() {
   return (
     <form onSubmit={submit} noValidate className="grid gap-5">
       {!sent ? (
-        <Field label="Mobile number" type="tel" autoComplete="tel-national" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+        <Field label="Email or mobile number" autoComplete="username" autoCapitalize="none" value={contact} onChange={(e) => setContact(e.target.value)} />
       ) : (
         <>
           <OtpInput sent={sent} value={otp} onChange={setOtp} error={errors.otp} onResend={getCode} />

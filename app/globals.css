@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* A phone held sideways: every bar on screen costs a lot of the little height there is. */
+@custom-variant short (@media (max-height: 500px));
+
 @theme {
   --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Fredoka Variable', ui-rounded, ui-sans-serif, system-ui, sans-serif;
@@ -117,8 +120,19 @@
     @apply border-l-5 border-brand pl-3;
   }
   .shelf {
-    @apply -mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pt-1 pb-6 sm:-mx-8 sm:scroll-px-8 sm:px-8;
+    @apply -mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pt-1 pb-6 sm:-mx-8 sm:scroll-px-8 sm:px-8 lg:-mx-1 lg:scroll-px-1 lg:px-1;
     scrollbar-width: thin;
+  }
+  /* Whole cards only from small laptops up; phones and tablets show part of the next one. */
+  .shelf-card {
+    @apply w-[min(19rem,82vw)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)];
+  }
+  .shelf-dish {
+    @apply w-60 lg:w-[calc((100%-3rem)/4)] xl:w-[calc((100%-4rem)/5)];
+  }
+  /* A bigger area to tap or click, without moving anything around it. */
+  .roomy {
+    @apply relative after:absolute after:-inset-x-2 after:-inset-y-2.5;
   }
   .shelf > * {
     @apply shrink-0 snap-start;

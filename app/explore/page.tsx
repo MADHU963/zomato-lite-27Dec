@@ -50,19 +50,23 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
 
   return (
     <main className="mx-auto max-w-7xl px-5 pt-6 *:min-w-0 sm:px-8 sm:pt-8">
-      <h1 className="text-3xl font-semibold break-words sm:text-4xl">{title}</h1>
-      <p className="mt-1 text-lg text-muted" role="status">
-        {restaurants.length} {restaurants.length === 1 ? 'restaurant' : 'restaurants'}
-        {showDishes && ` and ${dishes.length} ${dishes.length === 1 ? 'dish' : 'dishes'}`} near {place.label}
-      </p>
-      <div className="mt-4 mb-6 flex gap-3">
-        <SearchBox query={f.q} className="min-w-0 flex-1 lg:hidden" />
-        <VegSwitch on={f.diet === 'veg'} href={toggle('diet', 'veg', f.diet === 'veg')} />
+      <div className="md:flex md:items-end md:justify-between md:gap-8">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-semibold break-words sm:text-4xl">{title}</h1>
+          <p className="mt-1 text-lg text-muted" role="status">
+            {restaurants.length} {restaurants.length === 1 ? 'restaurant' : 'restaurants'}
+            {showDishes && ` and ${dishes.length} ${dishes.length === 1 ? 'dish' : 'dishes'}`} near {place.label}
+          </p>
+        </div>
+        <div className="mt-4 flex shrink-0 gap-3">
+          <SearchBox query={f.q} className="min-w-0 flex-1 md:hidden" />
+          <VegSwitch on={f.diet === 'veg'} href={toggle('diet', 'veg', f.diet === 'veg')} />
+        </div>
       </div>
       <div className="mt-6">
         <Categories categories={catalog.categories} active={f.pureVeg && !f.category ? 'pure-veg' : f.category} />
       </div>
-      <div className="shelf mt-2 gap-2 pb-4" role="group" aria-label="Filters">
+      <div className="shelf mt-2 gap-2 pb-4 md:flex-wrap" role="group" aria-label="Filters">
         {chips.map(([label, key, value, on]) => (
           <Link key={label} href={toggle(key, value, on)} scroll={false} aria-current={on ? 'true' : undefined} className={`chip ${on ? 'chip-on' : ''}`}>
             {on && <Icon name="check" className="size-4" />}
@@ -104,7 +108,7 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
       {showDishes && (
         <section aria-label="Dishes" className="mt-12">
           <h2 className="mb-4 text-2xl font-semibold">Dishes</h2>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {listed.map((d) => (
               <li key={d.id}>
                 <DishTile dish={d} shop={{ id: d.restaurantId, name: d.restaurantName }} open={d.restaurantOpen} showShop row />

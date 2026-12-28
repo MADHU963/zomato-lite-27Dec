@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { ScrollRow } from './ScrollRow';
 
 /** A titled row that scrolls sideways. */
 export function Shelf({ title, note, href, width, children }: { title: string; note?: string; href?: string; width: string; children: ReactNode[] }) {
@@ -20,13 +21,13 @@ export function Shelf({ title, note, href, width, children }: { title: string; n
           </Link>
         )}
       </div>
-      <ul className="shelf">
+      <ScrollRow label={title}>
         {children.map((child, i) => (
           <li key={i} className={width}>
             {child}
           </li>
         ))}
-      </ul>
+      </ScrollRow>
     </section>
   );
 }

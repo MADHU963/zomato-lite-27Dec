@@ -27,13 +27,13 @@ export function OtpInput({ sent, value, onChange, error, onResend }: { sent: Sen
           <p className="my-1 font-mono text-3xl font-bold tracking-[0.3em]" data-testid="test-otp">
             {sent.code}
           </p>
-          <p className="text-sm text-muted">No text message is sent. Type this code below. It works once and expires in 5 minutes.</p>
+          <p className="text-sm text-muted">No text message or email is sent. Type this code below. It works once and expires in 5 minutes.</p>
         </div>
       ) : (
         <div className="rounded-xl bg-blue-soft px-4 py-3">
           <p className="font-semibold">We can’t show a code here</p>
           <p className="mt-1 text-sm text-muted">
-            This demo can’t send text messages. To keep accounts safe, a test OTP only appears for an account that has already logged in on this browser. Use your password instead, or the browser you signed up on.
+            This demo can’t send text messages or emails. To keep accounts safe, a test OTP only appears for an account that has already logged in on this browser. Use your password instead, or the browser you signed up on.
           </p>
         </div>
       )}

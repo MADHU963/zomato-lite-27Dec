@@ -7,6 +7,7 @@ import { FavouriteButton } from '@/components/FavouriteButton';
 import { Icon } from '@/components/Icon';
 import { Menu } from '@/components/Menu';
 import { Photo } from '@/components/Photo';
+import { ScrollRow } from '@/components/ScrollRow';
 import { RatingDistribution, RatingSummary } from '@/components/RatingSummary';
 import { ReviewList } from '@/components/ReviewList';
 import { StarShape } from '@/components/Stars';
@@ -78,7 +79,7 @@ export default async function RestaurantPage({ params }: Props) {
               <div>
                 <dt className="text-sm text-muted">Rating</dt>
                 <dd className="font-semibold">
-                  <a href="#reviews" className="inline-flex items-center gap-1 hover:underline">
+                  <a href="#reviews" className="roomy inline-flex items-center gap-1 hover:underline">
                     <StarShape className="size-4 text-star" />
                     {page.averageRating?.toFixed(1) ?? 'New'} <span className="font-normal text-muted">({page.totalReviews})</span>
                   </a>
@@ -112,7 +113,7 @@ export default async function RestaurantPage({ params }: Props) {
         </p>
       )}
 
-      <nav aria-label="On this page" className="sticky top-[57px] z-20 mt-6 flex gap-2 border-b border-line bg-paper px-5 py-2 sm:top-[65px] sm:px-0">
+      <nav aria-label="On this page" className="sticky top-[61px] z-20 short:static mt-6 flex gap-2 border-b border-line bg-paper px-5 py-2 sm:top-[65px] sm:px-0">
         {hasMenu && <a href="#menu" className="chip">Menu</a>}
         {offers.length > 0 && <a href="#offers" className="chip">Offers</a>}
         <a href="#reviews" className="chip">Reviews ({page.writtenReviews})</a>
@@ -124,13 +125,13 @@ export default async function RestaurantPage({ params }: Props) {
             <h2 id="offers-title" className="mb-4 text-2xl font-semibold">
               Offers
             </h2>
-            <ul className="shelf">
+            <ScrollRow label="Offers">
               {offers.map((c) => (
-                <li key={c.code} className="w-72">
+                <li key={c.code} className="w-72 lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]">
                   <CouponCard coupon={c} />
                 </li>
               ))}
-            </ul>
+            </ScrollRow>
           </section>
         )}
 
@@ -147,8 +148,8 @@ export default async function RestaurantPage({ params }: Props) {
           <h2 id="reviews-title" className="mb-5 text-2xl font-semibold">
             Customer reviews
           </h2>
-          <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[21rem_1fr]">
-            <div className="grid content-start gap-6">
+          <div className="grid gap-x-14 gap-y-8 md:grid-cols-[16rem_1fr] md:max-lg:gap-x-10 lg:grid-cols-[21rem_1fr]">
+            <div className="grid content-start gap-6 md:sticky md:top-36 md:self-start short:static">
               <RatingSummary page={page} />
               <RatingDistribution page={page} />
               <Link href={`/review/${page.id}`} className="btn btn-primary">

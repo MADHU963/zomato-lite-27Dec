@@ -28,7 +28,7 @@ With the app running, `npm test`. The tests create temporary restaurants and cus
 | `/`, `/explore`, `/offers` | Discover, search, filter and sort; coupons |
 | `/restaurant/[id]` | Offers, menu, ratings, and reviews with sorting and filters |
 | `/review/[id]` | The original three-step review, open to anyone |
-| `/cart`, `/checkout`, `/orders/[number]/pay` | Cart, address and payment simulation |
+| `/cart`, `/checkout`, `/orders/[number]/pay` | Cart, the customer's details, address and payment simulation |
 | `/orders`, `/orders/[number]`, `/orders/[number]/review` | History, tracking, verified review |
 | `/register`, `/login`, `/forgot-password`, `/profile` | Accounts |
 
@@ -49,13 +49,14 @@ With the app running, `npm test`. The tests create temporary restaurants and cus
 - **Sample reviews** are rows with `is_sample`, always labelled. They count towards a rating only at the fictional restaurants, never at TasteBite.
 - **Verified reviews** need the customer's own delivered order, once per order. A dish's rating is the average of taste, freshness, portion size and packaging.
 - **Passwords** are hashed with bcrypt. Session tokens and OTPs are stored only as hashes. Card numbers, CVVs and UPI PINs are never asked for.
-- **Test OTPs** for login and password reset appear only on a browser where that customer has logged in before. Otherwise anyone could type a number and take over the account.
+- **Checkout** asks anyone not signed in for a phone number and OTP, or an email, password and OTP. New customers get an account; it may have only one of the two contacts, and a phone account has no password until one is set in Profile.
+- **Test OTPs** for signing in to an existing account appear only on a browser where that customer has logged in before. At checkout by email, the right password is also enough. Otherwise anyone could type a number and take over the account.
 - **An order is paid only on the server**, from a payment record. One restaurant per order, and one first-order offer per customer.
 - **Rate limits** count against one-way hashes, in 10-minute windows.
 
 ## Before real customers
 
-- Connect an SMS provider in `issueOtp` (`lib/auth.ts`) and stop returning `testOtp`.
+- Connect SMS and email providers in `issueOtp` (`lib/auth.ts`) and stop returning `testOtp`.
 - Replace `settlePayment` (`lib/orders.ts`) with a payment gateway's verified webhook.
 - Replace the "Simulate next step" control with updates from the restaurant and rider.
 

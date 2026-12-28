@@ -30,7 +30,7 @@ export function Promos() {
         }}
       >
         {PROMOS.map((p, i) => (
-          <li key={p.title} className="relative aspect-[16/10] w-full shrink-0 snap-start overflow-hidden rounded-3xl sm:aspect-[5/2] lg:aspect-[3.4/1]">
+          <li key={p.title} className="relative aspect-[16/10] min-h-60 w-full shrink-0 snap-start overflow-hidden rounded-3xl sm:aspect-[5/2] lg:aspect-[3.4/1]">
             <Photo src={p.image} alt="" sizes="(min-width: 1280px) 1216px, 100vw" priority={i === 0} />
             <div className={`absolute inset-0 flex flex-col items-start justify-center bg-gradient-to-r to-transparent ${p.tint} p-6 pb-10 text-white sm:p-12`}>
               <h2 className="max-w-[12ch] text-3xl leading-tight font-semibold sm:text-5xl">{p.title}</h2>

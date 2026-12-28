@@ -3,7 +3,6 @@ import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import type { Registration } from './account.ts';
 import { db } from './db.ts';
 import { secretHash } from './http.ts';
 import type { User } from './types.ts';
@@ -11,7 +10,7 @@ import type { User } from './types.ts';
 const SESSION = 'bb_session';
 const DEVICE = 'bb_device';
 const DAY = 86400;
-const USER = 'u.id, u.name, u.email, u.mobile, u.preferred_payment as "preferredPayment"';
+const USER = 'u.id, u.name, u.email, u.mobile, u.password_hash is not null as "hasPassword", u.preferred_payment as "preferredPayment"';
 
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const cookie = (maxAge: number) => ({ httpOnly: true, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', path: '/', maxAge });
@@ -75,42 +74,50 @@ export async function checkPassword(login: { email: string | null; mobile: strin
   return matches && rows[0] ? (rows[0].id as number) : null;
 }
 
+/** By mobile number or lower-case email. */
+export async function findUser(contact: string): Promise<number | null> {
+  return (await db().query('select id from users where mobile = $1 or lower(email) = $1', [contact]))[0]?.id ?? null;
+}
+
 // --- one-time codes ----------------------------------------------------------
 
 export type OtpPurpose = 'register' | 'login' | 'reset';
 export const OTP_WAIT_SECONDS = 30;
 
-/** No SMS provider is connected, so codes are shown on screen, labelled as test OTPs, instead of being sent. */
-export async function issueOtp(mobile: string, purpose: OtpPurpose): Promise<{ wait: number } | { testOtp: string | null }> {
+/**
+ * No SMS or email provider is connected, so codes are shown on screen, labelled as test OTPs, instead of being sent.
+ * `show` is for callers who have already checked that showing it gives nothing away.
+ */
+export async function issueOtp(contact: string, purpose: OtpPurpose, show = purpose === 'register'): Promise<{ wait: number } | { testOtp: string | null }> {
   const sql = db();
   const [recent] = await sql.query(
     `select ceil(extract(epoch from created_at + make_interval(secs => $3) - now()))::int as wait
      from otp_codes where mobile = $1 and purpose = $2 order by created_at desc limit 1`,
-    [mobile, purpose, OTP_WAIT_SECONDS],
+    [contact, purpose, OTP_WAIT_SECONDS],
   );
   if (recent && recent.wait > 0) return { wait: recent.wait };
 
   const id = randomUUID();
   const code = String(randomInt(1_000_000)).padStart(6, '0');
   await sql.transaction([
-    sql.query(`delete from otp_codes where created_at < now() - interval '1 day' or (mobile = $1 and purpose = $2)`, [mobile, purpose]),
+    sql.query(`delete from otp_codes where created_at < now() - interval '1 day' or (mobile = $1 and purpose = $2)`, [contact, purpose]),
     sql.query(`insert into otp_codes (id, mobile, purpose, code_hash, expires_at) values ($1, $2, $3, $4, now() + interval '5 minutes')`, [
       id,
-      mobile,
+      contact,
       purpose,
       secretHash(`otp:${id}:${code}`),
     ]),
   ]);
-  if (purpose === 'register') return { testOtp: code };
+  if (show) return { testOtp: code };
 
   // Showing a sign-in or reset code to anyone who types a number would hand over the account.
   // It is only shown on a browser where that customer has signed in before.
-  const [user] = await sql.query('select id from users where mobile = $1', [mobile]);
-  return { testOtp: user && (await isTrustedDevice(user.id)) ? code : null };
+  const user = await findUser(contact);
+  return { testOtp: user && (await isTrustedDevice(user)) ? code : null };
 }
 
 /** True once per code. Wrong guesses are counted before comparing, so five is the most anyone gets. */
-export async function useOtp(mobile: string, purpose: OtpPurpose, code: unknown): Promise<string | null> {
+export async function useOtp(contact: string, purpose: OtpPurpose, code: unknown): Promise<string | null> {
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return 'Enter the 6-digit OTP.';
   const sql = db();
   const [otp] = await sql.query(
@@ -118,7 +125,7 @@ export async function useOtp(mobile: string, purpose: OtpPurpose, code: unknown)
      where id = (select id from otp_codes where mobile = $1 and purpose = $2 order by created_at desc limit 1)
        and used_at is null and expires_at > now() and attempts < 5
      returning id, code_hash`,
-    [mobile, purpose],
+    [contact, purpose],
   );
   if (!otp) return 'That OTP has expired or been tried too many times. Request a new one.';
   if (otp.code_hash !== secretHash(`otp:${otp.id}:${code}`)) return 'That OTP isn’t right. Check it and try again.';
@@ -137,11 +144,11 @@ export async function takenFields(email: string, mobile: string) {
   return Object.keys(errors).length ? errors : null;
 }
 
-export async function createUser(r: Registration): Promise<number | null> {
+export async function createUser(r: { name: string; email: string | null; mobile: string | null; password: string | null }): Promise<number | null> {
   const rows = await db().query(
-    `insert into users (name, email, mobile, password_hash, mobile_verified_at) values ($1, $2, $3, $4, now())
+    `insert into users (name, email, mobile, password_hash, mobile_verified_at) values ($1, $2, $3, $4, case when $3::text is not null then now() end)
      on conflict do nothing returning id`,
-    [r.name, r.email, r.mobile, await hashPassword(r.password)],
+    [r.name, r.email, r.mobile, r.password && (await hashPassword(r.password))],
   );
   return (rows[0]?.id as number) ?? null;
 }

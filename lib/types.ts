@@ -245,7 +245,9 @@ export interface Address {
 export interface User {
   id: number;
   name: string;
-  email: string;
-  mobile: string;
+  /** Null when they joined at checkout with the other one. */
+  email: string | null;
+  mobile: string | null;
+  hasPassword: boolean;
   preferredPayment: PaymentMethod | null;
 }

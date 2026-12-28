@@ -27,7 +27,7 @@ export function DishTile({ dish, shop, open, showShop, row }: { dish: Dish; shop
         </div>
         <h3 className="mt-1.5 text-lg leading-snug font-medium">{dish.name}</h3>
         {showShop ? (
-          <Link href={`/restaurant/${shop.id}`} className="link inline-flex min-h-9 items-center self-start font-medium">
+          <Link href={`/restaurant/${shop.id}`} className="link inline-flex min-h-11 items-center self-start font-medium">
             {shop.name}
           </Link>
         ) : (

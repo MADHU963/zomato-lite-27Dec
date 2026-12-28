@@ -74,7 +74,7 @@ export function OrderView({ order, isNew }: { order: Order; isNew: boolean }) {
         </>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
+      <div className="grid items-start gap-6 md:grid-cols-[1fr_18rem] lg:grid-cols-[1fr_24rem]">
         <div className="grid gap-6">
           {order.status === 'payment_pending' && (
             <section className="panel">
@@ -169,7 +169,7 @@ export function OrderView({ order, isNew }: { order: Order; isNew: boolean }) {
         <div className="grid gap-6">
           <section className="panel" aria-labelledby="items">
             <h2 id="items" className="text-xl font-semibold">
-              <Link href={`/restaurant/${order.restaurant.id}`} className="hover:underline">
+              <Link href={`/restaurant/${order.restaurant.id}`} className="roomy hover:underline">
                 {order.restaurant.name}
               </Link>
             </h2>

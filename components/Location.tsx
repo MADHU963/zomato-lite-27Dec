@@ -58,11 +58,11 @@ export function LocationPicker({ place, className = '' }: { place: Place; classN
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg text-left hover:text-brand ${className}`}>
+      <button type="button" onClick={() => setOpen(true)} className={`flex min-h-11 min-w-0 items-center gap-1 rounded-lg text-left sm:gap-1.5 hover:text-brand ${className}`}>
         <Icon name="pin" className="size-5 text-pink-deep" />
         <span className="min-w-0">
           <span className="block text-xs leading-tight text-muted">Deliver to</span>
-          <span className="block truncate leading-tight font-semibold">{place.label}</span>
+          <span className="block truncate text-sm leading-tight font-semibold sm:text-base">{place.label}</span>
         </span>
         <Icon name="down" className="size-4" />
       </button>

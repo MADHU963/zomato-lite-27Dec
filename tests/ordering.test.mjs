@@ -21,6 +21,7 @@ const OPTIONS = [
 ];
 const suffix = randomUUID().slice(0, 6).toUpperCase();
 const mobiles = [];
+const emails = [];
 let restaurant, dish, second, asha, ravi;
 
 /** A customer with their own cookies. */
@@ -68,8 +69,8 @@ before(async () => {
   [asha, ravi] = await Promise.all([join(), join()]);
 });
 after(async () => {
-  await sql.query('delete from users where mobile = any($1::text[])', [mobiles]);
-  await sql.query('delete from otp_codes where mobile = any($1::text[])', [mobiles]);
+  await sql.query('delete from users where mobile = any($1::text[]) or lower(email) = any($2::text[])', [mobiles, emails]);
+  await sql.query('delete from otp_codes where mobile = any($1::text[])', [[...mobiles, ...emails]]);
   if (restaurant) await sql.query('delete from restaurants where id = $1', [restaurant]);
 });
 
@@ -140,8 +141,8 @@ test('login by email or mobile; wrong passwords and other sites are refused', as
   assert.equal((await client().call('PATCH', 'me', { name: 'Someone' })).status, 401);
 });
 test('a stranger is never shown a login OTP, and cannot tell whether the number exists', async () => {
-  const known = await client().post('auth/otp', { purpose: 'login', mobile: asha.details.mobile });
-  const unknown = await client().post('auth/otp', { purpose: 'login', mobile: person().mobile });
+  const known = await client().post('auth/otp', { purpose: 'login', contact: asha.details.mobile });
+  const unknown = await client().post('auth/otp', { purpose: 'login', contact: person().mobile });
   assert.deepEqual(known.body, unknown.body);
   assert.equal(known.body.testOtp, null);
 });
@@ -151,11 +152,57 @@ test('on their own browser a customer can reset the password, which ends other s
   await elsewhere.post('auth/login', { login: c.details.mobile, password: PASSWORD });
   await c.post('auth/logout');
   assert.equal((await c.call('PATCH', 'me', {})).status, 401);
-  const { body } = await c.post('auth/otp', { purpose: 'reset', mobile: c.details.mobile });
+  const { body } = await c.post('auth/otp', { purpose: 'reset', contact: c.details.mobile });
   assert.match(body.testOtp, /^\d{6}$/);
-  assert.equal((await c.post('auth/reset', { mobile: c.details.mobile, otp: body.testOtp, password: 'New#Honey77', confirm: 'New#Honey77' })).status, 200);
+  assert.equal((await c.post('auth/reset', { contact: c.details.mobile, otp: body.testOtp, password: 'New#Honey77', confirm: 'New#Honey77' })).status, 200);
   assert.equal((await elsewhere.call('PATCH', 'me', {})).status, 401);
   assert.equal((await client().post('auth/login', { login: c.details.mobile, password: PASSWORD })).status, 401);
+});
+
+test('checkout: a phone number and OTP make an account, and only its own browser sees the next OTP', async () => {
+  const c = client();
+  const { mobile } = person();
+  const ask = { method: 'mobile', mobile };
+  assert.equal((await c.post('auth/checkout', { ...ask, mobile: '12345' })).status, 400);
+  const { body } = await c.post('auth/checkout', ask);
+  assert.equal(body.isNew, true);
+  assert.ok((await c.post('auth/checkout', { ...ask, otp: body.testOtp })).body.fields.name, 'a name is needed');
+  assert.ok((await c.post('auth/checkout', { ...ask, name: 'Mina', otp: body.testOtp === '000000' ? '111111' : '000000' })).body.fields.otp);
+  assert.equal((await sql.query('select 1 from users where mobile = $1', [mobile])).length, 0);
+  assert.equal((await c.post('auth/checkout', { ...ask, name: 'Mina', otp: body.testOtp })).status, 201);
+  const address = (await c.post('addresses', { label: 'Home', line: '12 Test Lane', area: 'Model Town' })).body.id;
+  assert.equal((await c.post('orders', { ...order(asha), addressId: address, mobile, method: 'cod' })).status, 201);
+
+  const stranger = await client().post('auth/checkout', ask);
+  assert.deepEqual([stranger.status, stranger.body.isNew, stranger.body.testOtp], [200, false, null]);
+  assert.equal((await client().post('auth/login', { login: mobile, password: PASSWORD })).status, 401, 'no password yet');
+  // A first password needs no old one; after that the old one is needed.
+  assert.equal((await c.post('me/password', { password: PASSWORD, confirm: PASSWORD })).status, 200);
+  assert.equal((await c.post('me/password', { password: PASSWORD, confirm: PASSWORD })).status, 400);
+  assert.equal((await client().post('auth/login', { login: mobile, password: PASSWORD })).status, 200);
+  assert.equal((await c.call('PATCH', 'me', { name: 'Mina B', email: '' })).status, 200, 'email stays optional');
+});
+test('checkout: email needs a strong password, or the right one, before any OTP is shown', async () => {
+  const c = client();
+  const { email } = person();
+  emails.push(email);
+  const ask = { method: 'email', email, password: PASSWORD };
+  assert.ok((await c.post('auth/checkout', { ...ask, password: 'weak' })).body.fields.password);
+  const { body } = await c.post('auth/checkout', ask);
+  assert.equal((await c.post('auth/checkout', { ...ask, name: 'Tara', otp: body.testOtp })).status, 201);
+  const [saved] = await sql.query('select mobile, password_hash from users where lower(email) = $1', [email]);
+  assert.equal(saved.mobile, null);
+  assert.match(saved.password_hash, /^\$2[aby]\$/);
+
+  const guess = await client().post('auth/checkout', { ...ask, password: 'Wrong#Pass1' });
+  assert.equal(guess.status, 401);
+  assert.equal(guess.body.testOtp, undefined);
+  const laptop = client();
+  const known = await laptop.post('auth/checkout', ask);
+  assert.deepEqual([known.status, known.body.isNew], [200, false]);
+  assert.equal((await laptop.post('auth/checkout', { ...ask, password: 'Wrong#Pass1', otp: known.body.testOtp })).status, 401, 'the OTP alone is not enough');
+  assert.equal((await laptop.post('auth/checkout', { ...ask, otp: known.body.testOtp })).status, 200);
+  assert.equal((await laptop.call('PATCH', 'me', {})).status, 200);
 });
 
 // --- cart, coupons, orders -------------------------------------------------------

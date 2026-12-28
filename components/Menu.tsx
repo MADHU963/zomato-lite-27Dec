@@ -62,7 +62,7 @@ export function Menu({ dishes, shop, open }: { dishes: Dish[]; shop: { id: numbe
               <h3 className="mb-4 text-xl font-semibold">
                 {name} <span className="font-sans text-base font-normal text-muted">{list.length}</span>
               </h3>
-              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <ul className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
                 {list.map((dish) => (
                   <li key={dish.id}>
                     <DishTile dish={dish} shop={shop} open={open} row />

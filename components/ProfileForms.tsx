@@ -13,7 +13,7 @@ export function DetailsForm({ user }: { user: User }) {
   const router = useRouter();
   const { toast } = useCart();
   const [name, setName] = useState(user.name);
-  const [email, setEmail] = useState(user.email);
+  const [email, setEmail] = useState(user.email ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -28,7 +28,7 @@ export function DetailsForm({ user }: { user: User }) {
       <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" error={errors.email} />
       <p>
         <span className="block font-medium">Mobile number</span>
-        {user.mobile} <span className="text-muted">(checked with a test OTP)</span>
+        {user.mobile ? <>{user.mobile} <span className="text-muted">(checked with a test OTP)</span></> : <span className="text-muted">Not added. You can give a number for each delivery at checkout.</span>}
       </p>
       <button className="btn btn-sm btn-primary justify-self-start">Save details</button>
     </form>
@@ -102,7 +102,8 @@ export function PaymentPreference({ initial }: { initial: PaymentMethod | null }
   );
 }
 
-export function PasswordForm() {
+export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
+  const router = useRouter();
   const { toast } = useCart();
   const blank = { current: '', password: '', confirm: '' };
   const [v, setV] = useState(blank);
@@ -116,16 +117,19 @@ export function PasswordForm() {
     const result = await send('/api/me/password', v);
     setBusy(false);
     setErrors(result.ok ? {} : result.fields);
-    if (result.ok) setV(blank);
-    toast(result.ok ? 'Password changed. Other devices are logged out.' : result.error);
+    if (result.ok) {
+      setV(blank);
+      router.refresh();
+    }
+    toast(result.ok ? 'Password saved. Other devices are logged out.' : result.error);
   }
   return (
     <form onSubmit={save} noValidate className="grid gap-4">
-      <PasswordField label="Current password" autoComplete="current-password" {...bind('current')} />
+      {hasPassword ? <PasswordField label="Current password" autoComplete="current-password" {...bind('current')} /> : <p className="text-muted">You log in with an OTP. Add a password to log in on other devices too.</p>}
       <PasswordField label="New password" autoComplete="new-password" guide {...bind('password')} />
       <PasswordField label="Confirm new password" autoComplete="new-password" {...bind('confirm')} />
       <button className="btn btn-sm btn-primary justify-self-start" disabled={busy}>
-        {busy ? 'Saving…' : 'Change password'}
+        {busy ? 'Saving…' : hasPassword ? 'Change password' : 'Set password'}
       </button>
     </form>
   );

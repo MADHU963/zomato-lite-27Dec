@@ -144,6 +144,13 @@ create table if not exists users (
 
 create unique index if not exists users_email on users (lower(email));
 
+-- At checkout a customer may join with only a mobile number, or only an email and password.
+alter table users
+  alter column email drop not null,
+  alter column mobile drop not null,
+  alter column mobile_verified_at drop not null,
+  alter column password_hash drop not null;
+
 -- Only hashes of session, device and one-time codes are stored.
 create table if not exists sessions (
   token_hash text primary key,
@@ -164,6 +171,7 @@ create table if not exists trusted_devices (
 
 create table if not exists otp_codes (
   id uuid primary key,
+  -- The mobile number or email address the code is for.
   mobile text not null,
   purpose text not null check (purpose in ('register', 'login', 'reset')),
   code_hash text not null,

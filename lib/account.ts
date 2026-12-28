@@ -35,6 +35,9 @@ export function cleanEmail(value: unknown): string | null {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? email : null;
 }
 
+/** Whichever of the two someone typed, in the form it is stored. */
+export const cleanContact = (value: unknown) => cleanMobile(value) ?? cleanEmail(value);
+
 export interface Registration {
   name: string;
   email: string;
